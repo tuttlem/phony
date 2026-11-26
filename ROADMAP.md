@@ -65,6 +65,23 @@ breadth; validate every public subsystem with an example and tests.
 
 ### Build, hygiene, and delivery
 
+- [ ] Establish the repository layout before adding subsystems:
+
+  ```text
+  lib/       reusable Phony library (`include/phony`, implementation, format code)
+  tools/     asset conversion, validation, packing, and inspection executables
+  lab/       interactive diagnostic testbed/showcase
+  examples/  minimal focused public-API examples
+  tests/     headless unit, property, fuzz, and regression tests
+  docs/      guides, architecture decisions, and format specifications
+  cmake/     reusable CMake modules/toolchain support
+  ```
+
+  The top-level CMake project owns options and adds these targets. `lib` must
+  never depend on `tools`, `lab`, `examples`, or `tests`; those targets depend
+  on `lib`. Keep shared native-format constants/readers/writers in a small
+  neutral target (`phony-asset-format`) used by both `lib` and `tools`, so the
+  cooker and runtime cannot drift.
 - [ ] Raise the project baseline to **C++20** and set it explicitly with
   `CMAKE_CXX_STANDARD_REQUIRED` and extensions disabled. Define a supported
   compiler floor (recent GCC, Clang, and MSVC) and test it in CI. Treat C++23
@@ -350,6 +367,15 @@ and tileability.
 
 ## Phase 7 — Tests, documentation, and release (P1/P2)
 
+- [ ] Create `phony-lab`: a maintained interactive test application separate
+  from game examples. Give it a menu of diagnostic scenes (renderer, assets,
+  input, audio, text/UI, states, particles, procedural output, 3D, effects) and
+  an always-available metrics/log overlay. Every new integrated capability must
+  gain a small lab scene before it is considered complete.
+- [ ] Keep three complementary verification lanes: fast headless unit/property
+  tests for pure logic, focused minimal examples as public API documentation,
+  and `phony-lab` for interactive integration/regression checks. The lab is a
+  testbed and showcase, not the only test suite.
 - [ ] Adopt Catch2 or doctest for utilities, config, images, noise, tweening,
   geometry, parsers, and state-command ordering.
 - [ ] Fuzz malformed assets/config/save formats and retain corpus inputs. Test
@@ -382,7 +408,8 @@ and tileability.
    warnings, formatting, presets, tests, CI.
 2. **Baseline repair:** complete Phase 0 correctness work with regression tests.
 3. **Application core:** RAII runtime, GameConfig, frame clock, state stack;
-   port the cube sample without changing its appearance.
+   port the cube sample without changing its appearance, then establish it as
+   the first `phony-lab` diagnostic scene.
 4. **Modern 2D:** GL 3.3/glad, GPU RAII, `PTEX`, sprite batch, and virtual
    resolution—alongside the first `phony-tools` TGA converter.
 5. **Text/input/assets:** glyph atlas, action mapping, typed assets, cooked

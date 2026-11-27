@@ -7,7 +7,7 @@
 #include <memory>
 #include <string>
 
-#include <GL/gl.h>
+#include <phony/gl.hpp>
 
 namespace phony {
 

@@ -8,8 +8,7 @@ extern "C" {
 #include <SDL_mixer.h>
 #include <SDL_ttf.h>
 
-#include <GL/gl.h>
-#include <GL/glu.h>
+#include <phony/gl.hpp>
 }
 
 #include <cstring>

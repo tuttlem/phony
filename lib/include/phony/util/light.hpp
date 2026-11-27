@@ -3,7 +3,7 @@
 
 #define PHONY_LIGHT_HPP
 
-#include <GL/gl.h>
+#include <phony/gl.hpp>
 
 #include <glm/glm.hpp>
 

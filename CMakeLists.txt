@@ -28,13 +28,15 @@ find_package(Lua REQUIRED)
 find_package(OpenGL REQUIRED)
 find_package(glm CONFIG REQUIRED)
 
-find_path(PHONY_GLU_INCLUDE_DIR NAMES GL/glu.h REQUIRED)
-find_library(PHONY_GLU_LIBRARY NAMES GLU glu32 REQUIRED)
-
-add_library(phony_glu UNKNOWN IMPORTED)
-set_target_properties(phony_glu PROPERTIES
-    IMPORTED_LOCATION "${PHONY_GLU_LIBRARY}"
-    INTERFACE_INCLUDE_DIRECTORIES "${PHONY_GLU_INCLUDE_DIR}")
+add_library(phony_glu INTERFACE)
+if(APPLE)
+    target_link_libraries(phony_glu INTERFACE OpenGL::GL)
+else()
+    find_path(PHONY_GLU_INCLUDE_DIR NAMES GL/glu.h REQUIRED)
+    find_library(PHONY_GLU_LIBRARY NAMES GLU glu32 REQUIRED)
+    target_include_directories(phony_glu SYSTEM INTERFACE "${PHONY_GLU_INCLUDE_DIR}")
+    target_link_libraries(phony_glu INTERFACE "${PHONY_GLU_LIBRARY}")
+endif()
 
 add_library(phony_lua INTERFACE)
 target_include_directories(phony_lua SYSTEM INTERFACE "${LUA_INCLUDE_DIR}")

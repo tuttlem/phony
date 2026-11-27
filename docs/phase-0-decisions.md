@@ -19,7 +19,8 @@ an exception until an expected-style result type is selected deliberately.
 
 The build uses package-provided SDL2, SDL2_mixer, SDL2_ttf, Lua, OpenGL/GLU, and
 GLM. The historical vendored GLM copy was removed. Dependencies are target
-scoped in CMake; consumer targets link `phony::phony` only.
+scoped in CMake; consumer targets link `phony::phony` only. The vcpkg manifest
+pins its builtin baseline so CI dependency resolution is reproducible.
 
 ## Repository boundaries
 

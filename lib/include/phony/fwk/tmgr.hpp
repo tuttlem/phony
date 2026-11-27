@@ -7,7 +7,7 @@
 #include <memory>
 #include <string>
 
-#include <GL/gl.h>
+#include <phony/gl.hpp>
 
 #include <phony/fwk/mgrbase.hpp>
 

@@ -5,7 +5,7 @@
 
 #include <vector>
 
-#include <GL/gl.h>
+#include <phony/gl.hpp>
 
 namespace phony {
 

@@ -75,6 +75,10 @@ target_include_directories(phony
         $<INSTALL_INTERFACE:include>
 )
 
+# Phony owns SDL initialisation, so Windows executables use the normal C++
+# entry point rather than SDL's SDL_main shim.
+target_compile_definitions(phony PUBLIC SDL_MAIN_HANDLED)
+
 target_link_libraries(phony
     PUBLIC
         SDL2::SDL2

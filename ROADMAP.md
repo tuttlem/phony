@@ -151,37 +151,37 @@ presented frame, and handles corrupt/missing config or assets without crashing.
 
 ### Application and lifecycle
 
-- [ ] Introduce `phony::Game`/`Application`, owning SDL subsystems, window,
+- [x] Introduce `phony::game`/application, owning SDL subsystems, window,
   renderer, audio, input, assets, clock, and scene/state stack.
-- [ ] Define `GameConfig`: title, logical size, fullscreen/resizable/high-DPI
+- [x] Define `game_config`: title, logical size, fullscreen/resizable/high-DPI
   policy, renderer/version, VSync/FPS policy, asset root, and audio settings.
-- [ ] Implement RAII wrappers for SDL window/context, GL resources, fonts,
+- [x] Implement RAII wrappers for SDL window/context, GL resources, fonts,
   sound/music, and files. Set a single policy for results versus exceptions.
-- [ ] Add a `main` error boundary with contextual fatal errors and guaranteed
+- [x] Add a `main` error boundary with contextual fatal errors and guaranteed
   shutdown. Keep service locators internal; inject dependencies in tests.
 
 ### Time, states, events, input
 
-- [ ] Implement `FrameClock`: elapsed time, fixed-step accumulator, interpolation
+- [x] Implement `frame_clock`: elapsed time, fixed-step accumulator, interpolation
   alpha, smoothed FPS, maximum catch-up steps, pause/minimise policy.
-- [ ] Define `fixed_update(dt)`, variable `update(dt)`, and one `render(alpha)`
+- [x] Define `fixed_update(dt)`, variable `update(dt)`, and one `render(alpha)`
   call per displayed frame. Use strong chrono durations at API boundaries.
-- [ ] Replace one state pointer with a deferred-command stack: push/pop/replace/
+- [x] Replace one state pointer with a deferred-command stack: push/pop/replace/
   clear/quit. Specify update, render, and input propagation through overlays.
-- [ ] Prefer `const SDL_Event&` dispatch to copied event objects; add a small
+- [x] Prefer `const SDL_Event&` dispatch to copied event objects; add a small
   `Scene`/`Layer` interface without requiring ECS.
-- [ ] Track pressed/released/held keyboard/mouse/controller state, text input,
+- [x] Track pressed/released/held keyboard/mouse/controller state, text input,
   wheel, focus, DPI-correct pointer position, cursor capture, and controller
   deadzones/rumble where supported.
-- [ ] Add named remappable actions/axes and input recording/playback.
-- [ ] Establish deterministic seeded RNG streams and record seed/frame number in
+- [x] Add named remappable actions/axes and input recording/playback.
+- [x] Establish deterministic seeded RNG streams and record seed/frame number in
   logs/replays.
 
 ### Diagnostics
 
-- [ ] Add category/level logging with file sink, SDL/GL/Lua/audio integration,
+- [x] Add category/level logging with file sink, SDL/GL/Lua/audio integration,
   and useful source-location assertions.
-- [ ] Provide a debug overlay showing timings, draw calls, triangles, batch
+- [x] Provide a debug overlay showing timings, draw calls, triangles, batch
   flushes, texture memory, asset failures, input, and state stack.
 
 **Exit:** a small game configures the runtime without globals, safely transitions

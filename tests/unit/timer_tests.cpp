@@ -153,6 +153,101 @@ void test_camera_forward_axis() {
    expect(camera.pos().z == -1.0F, "positive camera advance follows the view direction");
 }
 
+class layer final : public phony::layer {
+ public:
+   explicit layer(int& calls, bool blocks = true) : calls(calls), blocks(blocks) {}
+   void fixed_update(std::chrono::duration<double>) override { ++calls; }
+   bool blocks_update_below() const override { return blocks; }
+   int& calls;
+   bool blocks;
+};
+
+void test_phase_one_primitives() {
+   phony::frame_clock clock(std::chrono::milliseconds(10), std::chrono::milliseconds(100), 2);
+   const auto tick = clock.advance(std::chrono::milliseconds(35));
+   expect(tick.fixed_steps == 2, "frame clock limits catch-up work");
+   expect(tick.alpha >= 0.0 && tick.alpha <= 1.0, "frame clock produces interpolation alpha");
+   clock.set_paused(true);
+   expect(clock.advance(std::chrono::milliseconds(20)).fixed_steps == 0, "paused frame clock does not simulate");
+   clock.set_paused(false);
+
+   int bottom_calls = 0;
+   int top_calls = 0;
+   phony::state_stack stack;
+   stack.push(std::make_shared<layer>(bottom_calls));
+   stack.push(std::make_shared<layer>(top_calls));
+   stack.apply_pending();
+   stack.fixed_update(std::chrono::milliseconds(10));
+   expect(bottom_calls == 0 && top_calls == 1, "overlay blocks update propagation");
+   stack.pop();
+   stack.apply_pending();
+   stack.fixed_update(std::chrono::milliseconds(10));
+   expect(bottom_calls == 1, "deferred pop exposes previous layer");
+   stack.replace(std::make_shared<layer>(top_calls));
+   stack.apply_pending();
+   stack.fixed_update(std::chrono::milliseconds(10));
+   expect(top_calls == 2, "deferred replace safely swaps a state");
+   stack.clear();
+   stack.apply_pending();
+   expect(stack.size() == 0, "deferred clear detaches all overlays");
+   stack.quit();
+   stack.apply_pending();
+   expect(!stack.running(), "deferred quit ends the application loop");
+
+   phony::random_stream first(42), second(42);
+   expect(first.next_u64() == second.next_u64(), "seeded random streams reproduce values");
+
+   phony::input input;
+   SDL_Event event{};
+   event.type = SDL_KEYDOWN;
+   event.key.keysym.scancode = SDL_SCANCODE_A;
+   input.begin_frame();
+   input.start_recording();
+   input.handle_event(event);
+   expect(input.pressed(SDL_SCANCODE_A) && input.held(SDL_SCANCODE_A), "input tracks pressed and held keys");
+   input.bind_axis("move_x", SDL_CONTROLLER_AXIS_LEFTX);
+   SDL_Event axis_event{};
+   axis_event.type = SDL_CONTROLLERAXISMOTION;
+   axis_event.caxis.axis = SDL_CONTROLLER_AXIS_LEFTX;
+   axis_event.caxis.value = 32767;
+   input.handle_event(axis_event);
+   expect(input.axis("move_x") > 0.9F, "input maps named controller axes");
+   const auto recording = input.stop_recording();
+   expect(recording.size() == 2, "input records events with their frame number");
+   input.start_playback(recording);
+   const auto replay = input.playback_events();
+   expect(replay.size() == 2 && replay.front().type == SDL_KEYDOWN, "input playback emits recorded events");
+
+   phony::diagnostics diagnostics;
+   diagnostics.begin_frame();
+   diagnostics.set_timing(16.7, 60.0);
+   diagnostics.set_state_count(2);
+   diagnostics.add_draw_call(12);
+   diagnostics.add_batch_flush();
+   phony::debug_overlay overlay;
+   const auto formatted = overlay.format(diagnostics.frame());
+   expect(formatted.find("60.0 fps") != std::string::npos, "debug overlay includes timing");
+   expect(formatted.find("triangles 12") != std::string::npos, "debug overlay includes render counters");
+   int overlay_lines = 0;
+   overlay.render(diagnostics.frame(), 0.0F, 0.0F, 16.0F,
+                  [&overlay_lines](float, float, std::string_view) { ++overlay_lines; });
+   expect(overlay_lines == 4, "debug overlay renders each diagnostic line");
+
+   phony::asset_store assets("assets");
+   expect(assets.resolve("ui/menu.ptex") == std::filesystem::path("assets/ui/menu.ptex"),
+          "asset store resolves relative paths beneath its root");
+   expect_throws([&] { static_cast<void>(assets.resolve("../outside")); },
+                 "asset store rejects paths outside its root");
+
+   const auto binary_path = std::filesystem::temp_directory_path() / "phony-unit-binary.dat";
+   {
+      std::ofstream output(binary_path, std::ios::binary);
+      output.write("abc", 3);
+   }
+   expect(phony::read_binary_file(binary_path).size() == 3, "RAII file boundary reads binary content");
+   std::filesystem::remove(binary_path);
+}
+
 } // namespace
 
 int main() {
@@ -163,5 +258,6 @@ int main() {
    test_lua_validation();
    test_tga_validation();
    test_camera_forward_axis();
+   test_phase_one_primitives();
    return EXIT_SUCCESS;
 }

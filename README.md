@@ -7,8 +7,8 @@ roadmap evolves it into a modern, tested 2D and lightweight-3D toolkit.
 ## Repository layout
 
 - `lib/` — reusable runtime library and public headers.
-- `lab/` — interactive diagnostic application; the current rotating-cube scene
-  is its first scene.
+- `lab/` — interactive diagnostic showcase; its rotating-cube scene exercises
+  the current `game`/`layer` runtime path.
 - `tools/` — future asset converters, validators, packers, and inspectors.
 - `tests/` — deterministic automated tests.
 - `examples/` — focused public-API examples.
@@ -50,23 +50,25 @@ ctest --preset asan
 
 ## Current application model
 
-Games derive from `phony::game_state`, initialise the runtime, and run an
-initial state. The lab source is the current complete reference:
-`lab/src/main.cpp`.
+Games configure `phony::game`, then compose `phony::layer` instances through a
+`phony::state_stack`. The lab is the interactive reference; `examples/` keeps
+the individual concepts compact and focused.
 
 ```cpp
-auto config = phony::lua_config::from_file("data/config.lua");
-phony::phony_init(
-    config->get_int("window.width"),
-    config->get_int("window.height"),
-    config->get_string("window.title"));
-phony::phony_run(std::make_shared<my_state>());
-phony::phony_teardown();
+phony::game_config config;
+config.title = "My game";
+config.asset_root = "data";
+
+return phony::run_application(config, [](phony::game& application) {
+    application.states().push(std::make_shared<my_layer>(application));
+});
 ```
 
-Lua is currently used for trusted local configuration only. The future cooked
-asset pipeline will place source-format import in `tools`, while the runtime
-loads versioned Phony-native data.
+The `game_state`/`phony_init` compatibility API remains available for existing
+applications but is no longer used by the lab or new examples. Lua is currently
+used only by that legacy configuration path. The future cooked asset pipeline
+will place source-format import in `tools`, while the runtime loads versioned
+Phony-native data.
 
 ## Contributing
 

@@ -11,6 +11,7 @@ elseif(MSVC AND MSVC_VERSION LESS 1936)
 endif()
 
 option(PHONY_BUILD_LAB "Build the interactive Phony diagnostic lab" ON)
+option(PHONY_BUILD_EXAMPLES "Build focused Phony examples" ON)
 option(PHONY_BUILD_TESTS "Build Phony tests" ON)
 option(PHONY_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(PHONY_WARNINGS_AS_ERRORS "Treat Phony warnings as errors" OFF)
@@ -53,6 +54,14 @@ target_sources(phony
     PRIVATE
         lib/src/fwk/estate.cpp
         lib/src/fwk/game.cpp
+        lib/src/fwk/game_app.cpp
+        lib/src/fwk/frame_clock.cpp
+        lib/src/fwk/state_stack.cpp
+        lib/src/fwk/input.cpp
+        lib/src/fwk/log.cpp
+        lib/src/fwk/resources.cpp
+        lib/src/fwk/diagnostics.cpp
+        lib/src/fwk/assets.cpp
         lib/src/fwk/gstatea.cpp
         lib/src/fwk/scene.cpp
         lib/src/fwk/smgr.cpp
@@ -116,6 +125,10 @@ endif()
 
 if(PHONY_BUILD_LAB)
     add_subdirectory(lab)
+endif()
+
+if(PHONY_BUILD_EXAMPLES)
+    add_subdirectory(examples)
 endif()
 
 if(PHONY_BUILD_TESTS AND BUILD_TESTING)

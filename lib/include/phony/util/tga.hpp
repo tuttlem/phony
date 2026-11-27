@@ -43,7 +43,9 @@ class tga {
       return _gl_type;
    }
 
-   GLuint make_texture(void) const;
+   // Colour art is decoded from sRGB by default; pass false for linear data
+   // such as normal, mask, or lookup textures.
+   GLuint make_texture(bool srgb = true) const;
 
  private:
    unsigned char _header[6];

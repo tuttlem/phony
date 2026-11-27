@@ -15,8 +15,14 @@ struct game_config {
    bool fullscreen{};
    bool resizable{true};
    bool high_dpi{true};
-   int gl_major{2};
-   int gl_minor{1};
+   int gl_major{3};
+   int gl_minor{3};
+   bool core_profile{true};
+   bool debug_context{};
+   int depth_bits{24};
+   int stencil_bits{8};
+   int msaa_samples{};
+   bool srgb_framebuffer{true};
    bool vsync{true};
    unsigned int max_fps{}; // zero means unlimited
    std::filesystem::path asset_root{"."};

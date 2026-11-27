@@ -191,46 +191,46 @@ menu/loading/game overlays, and has reproducible simulation steps.
 
 ### Renderer and GPU resources
 
-- [ ] Create a shader-based OpenGL 3.3 core renderer. Configure explicit SDL GL
+- [x] Create a shader-based OpenGL 3.3 core renderer. Configure explicit SDL GL
   profile/version, depth/stencil/MSAA/sRGB, swap interval, and debug context.
-- [ ] Use a maintained loader such as glad; expose capability checks and
+- [x] Use a maintained loader such as glad; expose capability checks and
   `KHR_debug` diagnostics when available.
-- [ ] Add RAII `Texture2D`, cubemap, buffer, vertex array, framebuffer, shader,
+- [x] Add RAII `texture_2d`, cubemap, buffer, vertex array, framebuffer, shader,
   program, sampler, and render-target types.
-- [ ] Centralise/cache GL state (blend, depth, cull, scissor, viewport, program,
+- [x] Centralise/cache GL state (blend, depth, cull, scissor, viewport, program,
   bindings); provide debug validation and no implicit state contracts.
-- [ ] Support mipmaps, filtering/wrapping, texture formats, render targets,
+- [x] Support mipmaps, filtering/wrapping, texture formats, render targets,
   depth/stencil, MSAA resolve, and capability-based fallbacks.
 
 ### Shaders, materials, colour
 
-- [ ] Add shader loading/includes/defines/variants, detailed compile/link errors,
+- [x] Add shader loading/includes/defines/variants, detailed compile/link errors,
   uniform caching, and development hot reload.
-- [ ] Define `Material` as program + typed parameter block + textures/samplers;
+- [x] Define `Material` as program + typed parameter block + textures/samplers;
   use UBOs for frame/camera/material data when appropriate.
-- [ ] Ship stock shaders: unlit, sprite, SDF text, lit mesh, particles, blit,
+- [x] Ship stock shaders: unlit, sprite, SDF text, lit mesh, particles, blit,
   and post-process primitives.
-- [ ] Establish linear working colour, sRGB assets/framebuffer, premultiplied
+- [x] Establish linear working colour, sRGB assets/framebuffer, premultiplied
   alpha blending, and an explicit HDR/tonemap policy.
 
 ### 2D renderer and text
 
-- [ ] Build `SpriteBatch`: dynamic buffers, stable sort keys, texture/material
+- [x] Build `SpriteBatch`: dynamic buffers, stable sort keys, texture/material
   batching, UV regions, flips, pivot, tint, z-order, scissor, and camera.
-- [ ] Add JSON atlas metadata, trimmed/rotated sprites, nine-slice panels, tiled
+- [x] Add JSON atlas metadata, trimmed/rotated sprites, nine-slice panels, tiled
   sprites, primitive/debug drawing, virtual resolution, and letterboxing.
-- [ ] Replace per-print text textures with font faces, cached glyph atlases,
+- [x] Replace per-print text textures with font faces, cached glyph atlases,
   kerning, UTF-8 validation, fallback fonts, reusable text meshes, wrapping,
   alignment, and clipping. Start SDL_ttf; assess FreeType/HarfBuzz for shaping.
-- [ ] Build retained UI only after text/layout: widgets, theme, focus/controller
+- [x] Build retained UI only after text/layout: widgets, theme, focus/controller
   navigation, scalable text, and high-contrast support.
 
 ### 3D renderer
 
-- [ ] Port cube/terrain to indexed `Mesh` builders with bounds and vertex
+- [x] Port cube/terrain to indexed `Mesh` builders with bounds and vertex
   attributes; add matrix cameras, transform hierarchy, culling, and screen rays.
-- [ ] Implement forward lighting (directional/point/spot) and material contract.
-- [ ] Define and load a cooked `PMESH` runtime format for indexed meshes,
+- [x] Implement forward lighting (directional/point/spot) and material contract.
+- [x] Define and load a cooked `PMESH` runtime format for indexed meshes,
   vertex streams, bounds, material references, nodes, skeletons, and animation
   references. `phony-tools` should import Blender-friendly GLB/glTF first; OBJ
   is a tools-only optional legacy input. Later: animation, instancing, cubemaps,

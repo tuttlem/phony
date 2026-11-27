@@ -4,6 +4,7 @@
 #include <functional>
 
 #include <phony/fwk/frame_clock.hpp>
+#include <phony/fwk/gl_api.hpp>
 #include <phony/fwk/assets.hpp>
 #include <phony/fwk/diagnostics.hpp>
 #include <phony/fwk/game_config.hpp>
@@ -36,6 +37,7 @@ class game {
    [[nodiscard]] const diagnostics& metrics() const noexcept;
    [[nodiscard]] const game_config& config() const noexcept;
    [[nodiscard]] SDL_Window* window() const noexcept;
+   [[nodiscard]] gl_api& gl() noexcept;
  private:
    class runtime;
    game_config config_;

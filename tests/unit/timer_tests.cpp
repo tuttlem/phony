@@ -153,6 +153,156 @@ void test_camera_forward_axis() {
    expect(camera.pos().z == -1.0F, "positive camera advance follows the view direction");
 }
 
+void test_shader_source_includes() {
+   const auto directory = std::filesystem::temp_directory_path() / "phony-shader-source-test";
+   std::filesystem::create_directories(directory);
+   {
+      std::ofstream common(directory / "common.glsl");
+      common << "vec3 tint(vec3 value) { return value; }\n";
+   }
+   {
+      std::ofstream shader(directory / "main.vert");
+      shader << "#version 330 core\n#include \"common.glsl\"\nvoid main() {}\n";
+   }
+   const auto source = phony::shader_source::load(directory / "main.vert", {"USE_TINT"});
+   expect(source.find("#define USE_TINT") != std::string::npos, "shader source injects defines after version");
+   expect(source.find("vec3 tint") != std::string::npos, "shader source resolves local includes");
+   std::filesystem::remove_all(directory);
+}
+
+void test_scene_3d_math() {
+   phony::transform parent;
+   parent.set_position({2.0F, 0.0F, 0.0F});
+   phony::transform child;
+   child.set_position({1.0F, 0.0F, 0.0F});
+   child.set_parent(&parent);
+   expect(glm::distance(glm::vec3(child.world_matrix()[3]), glm::vec3(3.0F, 0.0F, 0.0F)) < 0.001F,
+          "transform hierarchy composes world matrices");
+   expect_throws([&] { parent.set_parent(&child); }, "transform hierarchy rejects cycles");
+
+   phony::camera_3d camera;
+   camera.set_perspective(glm::radians(60.0F), 1.0F, 0.1F, 100.0F);
+   camera.look_at({0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, -1.0F});
+   const auto ray = camera.screen_ray({50.0F, 50.0F}, {100.0F, 100.0F});
+   expect(ray.direction.z < -0.99F, "camera screen ray follows the camera forward axis");
+   expect(camera.visible({{-1.0F, -1.0F, -5.0F}, {1.0F, 1.0F, -3.0F}}), "camera identifies visible bounds");
+
+   const auto terrain = phony::make_terrain_mesh(2, 1, 1.0F, [](glm::vec2 point) { return point.x + point.y; });
+   expect(terrain.vertices.size() == 6 && terrain.indices.size() == 12, "terrain builder creates indexed grid topology");
+   expect(terrain.bounds.minimum == glm::vec3(-1.0F, -1.5F, -0.5F) && terrain.bounds.maximum == glm::vec3(1.0F, 1.5F, 0.5F),
+          "terrain builder calculates height-field bounds");
+   expect(terrain.vertices[0].normal.y > 0.0F, "terrain builder generates upward-facing normals");
+}
+
+void test_virtual_canvas() {
+   phony::virtual_canvas canvas(320, 180);
+   const auto area = canvas.fit(1280, 720);
+   expect(area.x == 0 && area.y == 0 && area.width == 1280 && area.height == 720, "virtual canvas fills matching aspect ratio");
+   const auto letterbox = canvas.fit(1280, 800);
+   expect(letterbox.y == 40 && letterbox.height == 720, "virtual canvas letterboxes mismatched aspect ratio");
+   const auto point = canvas.to_logical({640.0F, 400.0F}, 1280, 800);
+   expect(glm::distance(point, glm::vec2(160.0F, 90.0F)) < 0.01F, "virtual canvas maps pointer coordinates");
+}
+
+void test_nine_slice() {
+   phony::sprite_region region;
+   region.source_size = {100.0F, 100.0F};
+   phony::nine_slice panel(region, 10.0F, 20.0F, 30.0F, 40.0F);
+   const auto slices = panel.layout({5.0F, 6.0F}, {200.0F, 150.0F});
+   expect(slices[0].size == glm::vec2(10.0F, 20.0F), "nine slice preserves corner dimensions");
+   expect(slices[4].size == glm::vec2(160.0F, 90.0F), "nine slice stretches center dimensions");
+}
+
+void test_sprite_atlas() {
+   const auto path = std::filesystem::temp_directory_path() / "phony-sprite-atlas.json";
+   {
+      std::ofstream output(path);
+      output << R"({"frames":{"hero":{"frame":{"x":16,"y":8,"w":20,"h":12},"rotated":true,"trimmed":true,"spriteSourceSize":{"x":2,"y":3},"sourceSize":{"w":24,"h":18}}}})";
+   }
+   const auto atlas = phony::sprite_atlas::from_json(path, {64, 32});
+   expect(atlas.contains("hero"), "sprite atlas indexes frame names");
+   const auto& hero = atlas.region("hero");
+   expect(hero.uv == glm::vec4(0.25F, 0.25F, 0.5625F, 0.625F), "sprite atlas normalizes frame UVs");
+   expect(hero.frame_size == glm::vec2(20.0F, 12.0F) && hero.source_size == glm::vec2(24.0F, 18.0F),
+          "sprite atlas preserves trimmed source dimensions");
+   expect(hero.trim_offset == glm::vec2(2.0F, 3.0F) && hero.rotated, "sprite atlas preserves trim and rotation metadata");
+   expect_throws([&] { static_cast<void>(atlas.region("missing")); }, "sprite atlas rejects unknown regions");
+   std::filesystem::remove(path);
+}
+
+void test_tiled_sprite_region() {
+   phony::sprite_region region;
+   region.uv = {0.25F, 0.5F, 0.75F, 1.0F};
+   region.frame_size = {16.0F, 10.0F};
+   const auto tiles = region.tile({2.0F, 3.0F}, {35.0F, 21.0F});
+   expect(tiles.size() == 9, "tiled sprite fills its destination with complete and edge tiles");
+   expect(tiles.back().position == glm::vec2(34.0F, 23.0F) && tiles.back().size == glm::vec2(3.0F, 1.0F),
+          "tiled sprite crops the final tile geometry");
+   expect(tiles.back().uv == glm::vec4(0.25F, 0.5F, 0.34375F, 0.55F), "tiled sprite crops final tile UVs");
+   region.rotated = true;
+   expect_throws([&] { static_cast<void>(region.tile({}, {16.0F, 10.0F})); }, "tiled sprite rejects unsupported rotated UVs");
+}
+
+void test_retained_ui() {
+   auto root = std::make_unique<phony::ui_widget>();
+   auto first = std::make_unique<phony::ui_button>("First");
+   auto* first_pointer = first.get();
+   auto second = std::make_unique<phony::ui_button>("Second");
+   auto* second_pointer = second.get();
+   root->add(std::move(first));
+   root->add(std::move(second));
+   phony::ui_context ui(std::move(root));
+   expect(ui.focused() == first_pointer && first_pointer->focused(), "retained UI focuses the first focusable widget");
+   ui.navigate(phony::ui_direction::next);
+   expect(ui.focused() == second_pointer && second_pointer->focused(), "retained UI advances controller focus");
+   ui.navigate(phony::ui_direction::previous);
+   expect(ui.focused() == first_pointer, "retained UI wraps previous focus");
+   ui.set_text_scale(1.5F);
+   expect(ui.text_scale() == 1.5F, "retained UI stores scalable text settings");
+   expect_throws([&] { ui.set_text_scale(0.0F); }, "retained UI rejects non-positive text scales");
+   ui.set_high_contrast(true);
+   expect(ui.theme().background == glm::vec4(0.0F, 0.0F, 0.0F, 1.0F), "retained UI applies high contrast theme");
+}
+
+void test_pmesh_round_trip() {
+   const auto path = std::filesystem::temp_directory_path() / "phony-unit.pmesh";
+   phony::pmesh source;
+   source.vertices = {{{0.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, 0.0F}},
+                      {{1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {1.0F, 0.0F}},
+                      {{0.0F, 0.0F, 1.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, 1.0F}}};
+   source.indices = {0, 1, 2};
+   source.bounds = {{0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 1.0F}};
+   source.materials = {"stone"}; source.nodes = {{"root", -1, glm::mat4(1.0F)}};
+   source.skeletons = {"rig"}; source.animations = {"idle"};
+   source.save(path);
+   const auto loaded = phony::pmesh::load(path);
+   expect(loaded.vertices.size() == 3 && loaded.indices == source.indices && loaded.bounds.maximum == source.bounds.maximum,
+          "PMESH round trip preserves indexed geometry and bounds");
+   expect(loaded.materials == source.materials && loaded.nodes[0].name == "root" && loaded.skeletons == source.skeletons &&
+          loaded.animations == source.animations, "PMESH round trip preserves content references");
+   std::filesystem::remove(path);
+}
+
+void test_gltf_import() {
+   const auto directory = std::filesystem::temp_directory_path() / "phony-gltf-test";
+   std::filesystem::create_directories(directory);
+   const std::array<float, 9> positions = {0, 0, 0, 1, 0, 0, 0, 0, 1};
+   const std::array<std::uint16_t, 3> indices = {0, 1, 2};
+   {
+      std::ofstream binary(directory / "mesh.bin", std::ios::binary);
+      binary.write(reinterpret_cast<const char*>(positions.data()), static_cast<std::streamsize>(sizeof(positions)));
+      binary.write(reinterpret_cast<const char*>(indices.data()), static_cast<std::streamsize>(sizeof(indices)));
+   }
+   {
+      std::ofstream json(directory / "mesh.gltf");
+      json << R"({"asset":{"version":"2.0"},"buffers":[{"uri":"mesh.bin","byteLength":42}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":6}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5123,"count":3,"type":"SCALAR"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}],"nodes":[{"name":"root","mesh":0}],"scenes":[{"nodes":[0]}],"scene":0})";
+   }
+   const auto cooked = phony::pmesh::from_gltf(directory / "mesh.gltf");
+   expect(cooked.vertices.size() == 3 && cooked.indices == std::vector<std::uint32_t>({0, 1, 2}), "GLTF importer cooks indexed positions");
+   expect(cooked.bounds.maximum == glm::vec3(1.0F, 0.0F, 1.0F) && cooked.nodes[0].name == "root", "GLTF importer preserves bounds and nodes");
+   std::filesystem::remove_all(directory);
+}
+
 class layer final : public phony::layer {
  public:
    explicit layer(int& calls, bool blocks = true) : calls(calls), blocks(blocks) {}
@@ -258,6 +408,15 @@ int main() {
    test_lua_validation();
    test_tga_validation();
    test_camera_forward_axis();
+   test_shader_source_includes();
+   test_scene_3d_math();
+   test_virtual_canvas();
+   test_nine_slice();
+   test_sprite_atlas();
+   test_tiled_sprite_region();
+   test_retained_ui();
+   test_pmesh_round_trip();
+   test_gltf_import();
    test_phase_one_primitives();
    return EXIT_SUCCESS;
 }

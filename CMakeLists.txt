@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(phony VERSION 0.1.0 LANGUAGES CXX)
+project(phony VERSION 0.1.0 LANGUAGES C CXX)
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 13)
     message(FATAL_ERROR "Phony requires GCC 13 or newer")
@@ -50,6 +50,13 @@ target_link_libraries(phony_lua INTERFACE "${LUA_LIBRARIES}")
 add_library(phony)
 add_library(phony::phony ALIAS phony)
 
+# cgltf is a maintained, vendored third-party GLB/glTF parser. Keep its
+# implementation isolated from Phony's own strict-warning policy.
+add_library(phony_cgltf STATIC third_party/cgltf/cgltf.cpp)
+target_include_directories(phony_cgltf SYSTEM PUBLIC third_party/cgltf)
+add_library(phony_glad STATIC third_party/glad/src/gl.c)
+target_include_directories(phony_glad SYSTEM PUBLIC third_party/glad/include)
+
 target_sources(phony
     PRIVATE
         lib/src/fwk/estate.cpp
@@ -62,6 +69,19 @@ target_sources(phony
         lib/src/fwk/resources.cpp
         lib/src/fwk/diagnostics.cpp
         lib/src/fwk/assets.cpp
+        lib/src/fwk/gl_api.cpp
+        lib/src/fwk/renderer.cpp
+        lib/src/fwk/gpu_resources.cpp
+        lib/src/fwk/sprite_batch.cpp
+        lib/src/fwk/font_atlas.cpp
+        lib/src/fwk/shader_source.cpp
+        lib/src/fwk/material.cpp
+        lib/src/fwk/shader_asset.cpp
+        lib/src/fwk/virtual_canvas.cpp
+        lib/src/fwk/sprite_region.cpp
+        lib/src/fwk/scene_3d.cpp
+        lib/src/fwk/ui.cpp
+        lib/src/fwk/pmesh.cpp
         lib/src/fwk/gstatea.cpp
         lib/src/fwk/scene.cpp
         lib/src/fwk/smgr.cpp
@@ -97,6 +117,8 @@ target_link_libraries(phony
         OpenGL::GL
         phony_glu
         glm::glm
+        phony_cgltf
+        phony_glad
 )
 
 target_compile_features(phony PUBLIC cxx_std_20)
@@ -130,6 +152,8 @@ endif()
 if(PHONY_BUILD_EXAMPLES)
     add_subdirectory(examples)
 endif()
+
+add_subdirectory(tools)
 
 if(PHONY_BUILD_TESTS AND BUILD_TESTING)
     add_subdirectory(tests)

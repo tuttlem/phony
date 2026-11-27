@@ -133,7 +133,7 @@ void tga::load_compressed(std::ifstream& f, std::shared_ptr<tga> t) {
    }
 }
 
-GLuint tga::make_texture(void) const {
+GLuint tga::make_texture(bool srgb) const {
 
    GLuint textureId = 0;
    glGenTextures(1, &textureId);
@@ -145,7 +145,9 @@ GLuint tga::make_texture(void) const {
    GLint unpack_alignment = 0;
    glGetIntegerv(GL_UNPACK_ALIGNMENT, &unpack_alignment);
    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-   glTexImage2D(GL_TEXTURE_2D, 0, this->_bpp == 32U ? GL_RGBA : GL_RGB,
+   const auto internal_format = srgb ? (this->_bpp == 32U ? GL_SRGB8_ALPHA8 : GL_SRGB8)
+                                     : (this->_bpp == 32U ? GL_RGBA8 : GL_RGB8);
+   glTexImage2D(GL_TEXTURE_2D, 0, internal_format,
                 static_cast<GLsizei>(this->_width), static_cast<GLsizei>(this->_height), 0,
                 this->_gl_type, GL_UNSIGNED_BYTE, this->_data.get());
    glPixelStorei(GL_UNPACK_ALIGNMENT, unpack_alignment);

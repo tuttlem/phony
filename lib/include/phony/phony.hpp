@@ -3,6 +3,7 @@
 
 #define PHONY_PHONY_HPP
 
+#include "fwk/gl_api.hpp"
 #include "stdinc.hpp"
 #include "fwk/frame_clock.hpp"
 #include "fwk/layer.hpp"
@@ -15,5 +16,19 @@
 #include "fwk/resources.hpp"
 #include "fwk/diagnostics.hpp"
 #include "fwk/assets.hpp"
+#include "fwk/renderer.hpp"
+#include "fwk/gpu_resources.hpp"
+#include "fwk/sprite_batch.hpp"
+#include "fwk/font_atlas.hpp"
+#include "fwk/shader_source.hpp"
+#include "fwk/material.hpp"
+#include "fwk/shader_asset.hpp"
+#include "fwk/virtual_canvas.hpp"
+#include "fwk/stock_shaders.hpp"
+#include "fwk/sprite_region.hpp"
+#include "fwk/scene_3d.hpp"
+#include "fwk/ui.hpp"
+#include "fwk/pmesh.hpp"
+#include "fwk/debug_draw.hpp"
 
 #endif // PHONY_PHONY_HPP

@@ -7,7 +7,7 @@
 #include <SDL_mixer.h>
 #include <SDL_ttf.h>
 
-#include <phony/gl.hpp>
+#include <glad/gl.h>
 
 namespace phony {
 

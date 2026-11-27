@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <filesystem>
 #include <memory>
 #include <span>
 
@@ -69,6 +70,7 @@ class texture_2d {
    texture_2d& operator=(const texture_2d&) = delete;
    texture_2d(texture_2d&& other) noexcept;
    texture_2d& operator=(texture_2d&& other) noexcept;
+   [[nodiscard]] static texture_2d from_ptex(gl_api& gl, const std::filesystem::path& path);
    void set_filter(texture_filter filter);
    void set_wrap(texture_wrap wrap);
    void generate_mipmaps();

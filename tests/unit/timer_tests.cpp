@@ -1,4 +1,5 @@
 #include <phony/phony.hpp>
+#include <phony/asset_format/container.hpp>
 
 #include <chrono>
 #include <atomic>
@@ -144,6 +145,139 @@ void test_tga_validation() {
    expect_throws([&] { static_cast<void>(phony::tga::from_file(path.string())); },
                  "oversized TGA RLE packets are rejected");
 
+   std::filesystem::remove(path);
+}
+
+void test_asset_container_validation() {
+   const auto path = std::filesystem::temp_directory_path() / "phony-unit.asset";
+   phony::asset_format::writer payload;
+   payload.write_u16(0x1234U);
+   payload.write_string("phony");
+   phony::asset_format::write_container(
+       path, phony::asset_format::make_magic('T', 'E', 'S', 'T'), 1, payload.bytes());
+
+   const auto container = phony::asset_format::read_container(path);
+   phony::asset_format::require_type(container, phony::asset_format::make_magic('T', 'E', 'S', 'T'), 1);
+   phony::asset_format::reader decoded(container.payload);
+   expect(decoded.read_u16() == 0x1234U && decoded.read_string() == "phony",
+          "asset container preserves explicit little-endian payload fields");
+   decoded.require_finished();
+
+   {
+      std::fstream output(path, std::ios::binary | std::ios::in | std::ios::out);
+      output.seekp(24);
+      output.put('\x7F');
+   }
+   expect_throws([&] { static_cast<void>(phony::asset_format::read_container(path)); },
+                 "asset container rejects a checksum mismatch");
+   std::filesystem::remove(path);
+}
+
+void test_ptex_round_trip() {
+   const auto path = std::filesystem::temp_directory_path() / "phony-unit.ptex";
+   phony::ptex source;
+   source.width = 2;
+   source.height = 1;
+   source.colour_space = phony::ptex_colour_space::linear;
+   source.filter = phony::ptex_filter::nearest;
+   source.wrap = phony::ptex_wrap::clamp_to_edge;
+   source.pixels = {std::byte{0x10}, std::byte{0x20}, std::byte{0x30}, std::byte{0x40},
+                    std::byte{0x50}, std::byte{0x60}, std::byte{0x70}, std::byte{0x80}};
+   source.save(path);
+
+   const auto loaded = phony::ptex::load(path);
+   expect(loaded.width == source.width && loaded.height == source.height && loaded.pixels == source.pixels,
+          "PTEX round trip preserves dimensions and RGBA pixels");
+   expect(loaded.colour_space == source.colour_space && loaded.filter == source.filter && loaded.wrap == source.wrap,
+          "PTEX round trip preserves texture metadata");
+   std::filesystem::remove(path);
+}
+
+void test_asset_manifest() {
+   const auto directory = std::filesystem::temp_directory_path() / "phony-unit-manifest";
+   std::filesystem::create_directories(directory);
+   {
+      std::ofstream output(directory / "brick.ptex", std::ios::binary);
+      output.write("PTEX", 4);
+   }
+   phony::asset_manifest source;
+   source.entries = {{"brick.ptex", phony::asset_type::texture}};
+   const auto manifest_path = directory / "data.pmanifest";
+   source.save(manifest_path);
+   const auto loaded = phony::asset_manifest::load(manifest_path);
+   expect(loaded.entries == source.entries, "asset manifest round trip preserves declared assets");
+
+   phony::asset_store store(directory);
+   store.set_manifest(loaded);
+   expect(store.has_manifest() && store.read("brick.ptex").size() == 4,
+          "asset store reads assets declared by its manifest");
+   expect_throws([&] { static_cast<void>(store.read("missing.ptex")); },
+                 "asset store rejects assets missing from its manifest");
+   expect_throws([&] { static_cast<void>(store.resolve("../outside.ptex")); },
+                 "asset store keeps rejecting root traversal with a manifest");
+   std::filesystem::remove_all(directory);
+}
+
+void test_asset_archive_mount() {
+   const auto directory = std::filesystem::temp_directory_path() / "phony-unit-archive";
+   std::filesystem::create_directories(directory);
+   phony::asset_archive source;
+   source.entries = {{{"brick.ptex", phony::asset_type::texture}, {std::byte{0xAB}, std::byte{0xCD}}}};
+   const auto archive_path = directory / "data.parchive";
+   source.save(archive_path);
+   const auto loaded = phony::asset_archive::load(archive_path);
+   expect(loaded.entries == source.entries, "asset archive round trip preserves cooked payloads");
+
+   phony::asset_store store(directory);
+   store.mount_archive(loaded);
+   expect(store.read("brick.ptex") == source.entries.front().bytes,
+          "asset store reads cooked assets from a mounted archive");
+   std::filesystem::remove_all(directory);
+}
+
+void test_asset_watcher() {
+   const auto directory = std::filesystem::temp_directory_path() / "phony-unit-watcher";
+   std::filesystem::create_directories(directory);
+   const auto path = directory / "brick.ptex";
+   std::ofstream(path).put('x');
+   phony::asset_watcher watcher(directory);
+   watcher.watch("brick.ptex");
+   expect(watcher.poll().empty(), "asset watcher establishes a baseline without a false reload");
+   std::filesystem::remove(path);
+   expect(watcher.poll() == std::vector<std::string>({"brick.ptex"}),
+          "asset watcher reports a removed cooked asset");
+   std::ofstream(path).put('y');
+   expect(watcher.poll() == std::vector<std::string>({"brick.ptex"}),
+          "asset watcher reports a recreated cooked asset");
+   std::filesystem::remove_all(directory);
+}
+
+void test_asset_registry() {
+   const auto directory = std::filesystem::temp_directory_path() / "phony-unit-registry";
+   std::filesystem::create_directories(directory);
+   std::ofstream(directory / "brick.ptex", std::ios::binary).write("PTEX", 4);
+   phony::asset_store store(directory);
+   phony::asset_registry registry(store, 4);
+   expect(registry.state(registry.placeholder(phony::asset_type::texture)) == phony::asset_load_state::ready,
+          "typed asset registry supplies a ready texture placeholder");
+   const auto handle = registry.request(phony::asset_type::texture, "brick.ptex");
+   registry.load(handle);
+   expect(registry.state(handle) == phony::asset_load_state::ready && registry.bytes(handle).size() == 4,
+          "typed asset registry loads cooked bytes and accounts for CPU memory");
+   registry.unload(handle);
+   expect(registry.state(handle) == phony::asset_load_state::unloaded && registry.memory().cpu_bytes == 0,
+          "typed asset registry releases its CPU allocation");
+   std::filesystem::remove_all(directory);
+}
+
+void test_psnd_round_trip() {
+   const auto path = std::filesystem::temp_directory_path() / "phony-unit.psnd";
+   phony::psnd source;
+   source.wav = {std::byte{'R'}, std::byte{'I'}, std::byte{'F'}, std::byte{'F'},
+                 std::byte{0}, std::byte{0}, std::byte{0}, std::byte{0},
+                 std::byte{'W'}, std::byte{'A'}, std::byte{'V'}, std::byte{'E'}};
+   source.save(path);
+   expect(phony::psnd::load(path).wav == source.wav, "PSND round trip preserves validated WAV payloads");
    std::filesystem::remove(path);
 }
 
@@ -415,6 +549,14 @@ int main() {
    test_async_state_cancellation();
    test_lua_validation();
    test_tga_validation();
+   test_asset_container_validation();
+   test_ptex_round_trip();
+   test_asset_manifest();
+   test_psnd_round_trip();
+   test_asset_archive_mount();
+   test_asset_watcher();
+   test_asset_registry();
+   test_psnd_round_trip();
    test_camera_forward_axis();
    test_shader_source_includes();
    test_scene_3d_math();

@@ -16,6 +16,7 @@
 #include "fwk/resources.hpp"
 #include "fwk/diagnostics.hpp"
 #include "fwk/assets.hpp"
+#include "fwk/asset_registry.hpp"
 #include "fwk/renderer.hpp"
 #include "fwk/gpu_resources.hpp"
 #include "fwk/sprite_batch.hpp"
@@ -29,6 +30,8 @@
 #include "fwk/scene_3d.hpp"
 #include "fwk/ui.hpp"
 #include "fwk/pmesh.hpp"
+#include "fwk/ptex.hpp"
+#include "fwk/psnd.hpp"
 #include "fwk/debug_draw.hpp"
 
 #endif // PHONY_PHONY_HPP

@@ -128,13 +128,11 @@ class lab_layer final : public phony::layer {
       sprite_program_ = std::make_unique<phony::shader_program>(application_.gl(), phony::stock_shaders::sprite_vertex, phony::stock_shaders::sprite_fragment);
       sprites_ = std::make_unique<phony::sprite_batch>(application_.gl());
       font_ = std::make_unique<phony::font_atlas>(application_.gl(), application_.assets().resolve("DejaVuSans.ttf"), 24);
-      title_ = font_->layout_utf8("Phony — OpenGL 3.3 core", {24.0F, 148.0F}, {1.0F, 1.0F, 1.0F, 1.0F}, 480.0F);
-      texture_ = phony::gl_texture(phony::tga::from_file(
-          application_.assets().resolve("brick3.tga").string())->make_texture());
-      glBindTexture(GL_TEXTURE_2D, texture_.get());
-      application_.gl().generate_mipmap(GL_TEXTURE_2D);
+      title_ = font_->layout_utf8("Phony - OpenGL 3.3 core", {24.0F, 148.0F}, {1.0F, 1.0F, 1.0F, 1.0F}, 480.0F);
+      texture_ = std::make_unique<phony::texture_2d>(
+          phony::texture_2d::from_ptex(application_.gl(), application_.assets().resolve("brick3.ptex")));
       texture_sampler_ = std::make_unique<phony::sampler>(application_.gl());
-      texture_sampler_->set_filter(phony::texture_filter::linear_mipmap_linear);
+      texture_sampler_->set_filter(phony::texture_filter::linear);
       texture_sampler_->set_wrap(phony::texture_wrap::repeat);
       renderer_->set_depth_test(true);
       renderer_->set_cull(true);
@@ -165,16 +163,17 @@ class lab_layer final : public phony::layer {
       renderer_->clear({0.03F, 0.05F, 0.09F, 1.0F});
       const auto view_projection = camera_.view_projection();
       frame_data_->update(std::as_bytes(std::span{&view_projection, std::size_t{1}}));
-      material_->set_texture("u_texture", texture_.get(), 0, texture_sampler_.get());
+      material_->set_texture("u_texture", texture_->name(), 0, texture_sampler_.get());
       material_->bind(*renderer_);
       draw_cube({0.0F, 0.0F, -5.0F}, angle_);
       draw_cube({-2.2F, 1.0F, -8.0F}, -angle_ * 0.7F);
       draw_cube({2.4F, -1.0F, -7.0F}, angle_ * 1.3F);
       renderer_->validate("scene pass");
+      const auto& scene_colour = target_->colour();
       application_.gl().bind_framebuffer(GL_FRAMEBUFFER, 0);
       renderer_->set_viewport(target_->width(), target_->height());
       renderer_->set_depth_test(false);
-      target_->colour().bind(0);
+      scene_colour.bind(0);
       post_program_->set_int("u_scene", 0);
       renderer_->draw(*post_program_, *screen_mesh_);
       application_.metrics().add_draw_call(screen_mesh_->triangle_count());
@@ -183,8 +182,8 @@ class lab_layer final : public phony::layer {
 
       renderer_->set_depth_test(false);
       sprites_->begin(glm::ortho(0.0F, static_cast<float>(target_->width()), static_cast<float>(target_->height()), 0.0F));
-      sprites_->submit({texture_.get(), {24.0F, 24.0F}, {96.0F, 96.0F}, {}, {0.0F, 0.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F, 1.0F}, 0.0F, false, false, 0});
-      sprites_->submit({texture_.get(), {132.0F, 24.0F}, {96.0F, 96.0F}, {}, {0.0F, 0.0F, 1.0F, 1.0F}, {0.56F, 0.56F, 0.8F, 0.8F}, 0.0F, false, false, 0});
+      sprites_->submit({texture_->name(), {24.0F, 24.0F}, {96.0F, 96.0F}, {}, {0.0F, 0.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F, 1.0F}, 0.0F, false, false, 0});
+      sprites_->submit({texture_->name(), {132.0F, 24.0F}, {96.0F, 96.0F}, {}, {0.0F, 0.0F, 1.0F, 1.0F}, {0.56F, 0.56F, 0.8F, 0.8F}, 0.0F, false, false, 0});
       title_.submit(*sprites_);
       const auto sprite_result = sprites_->flush(*renderer_, *sprite_program_);
       for (std::size_t draw = 0; draw < sprite_result.draw_calls; ++draw) application_.metrics().add_draw_call(sprite_result.triangles / sprite_result.draw_calls);
@@ -230,7 +229,7 @@ class lab_layer final : public phony::layer {
    phony::text_mesh title_;
    std::unique_ptr<phony::render_target> target_;
    std::unique_ptr<phony::sampler> texture_sampler_;
-   phony::gl_texture texture_;
+   std::unique_ptr<phony::texture_2d> texture_;
    phony::camera_3d camera_;
    float angle_{};
 };
@@ -239,7 +238,7 @@ class lab_layer final : public phony::layer {
 
 int main() {
    phony::game_config config;
-   config.title = "Phony Lab — Core Renderer";
+   config.title = "Phony Lab - Core Renderer";
    config.logical_width = 960;
    config.logical_height = 640;
    config.resizable = true;

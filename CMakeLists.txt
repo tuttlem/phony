@@ -47,6 +47,8 @@ add_library(phony_lua INTERFACE)
 target_include_directories(phony_lua SYSTEM INTERFACE "${LUA_INCLUDE_DIR}")
 target_link_libraries(phony_lua INTERFACE "${LUA_LIBRARIES}")
 
+add_subdirectory(asset-format)
+
 add_library(phony)
 add_library(phony::phony ALIAS phony)
 
@@ -69,6 +71,8 @@ target_sources(phony
         lib/src/fwk/resources.cpp
         lib/src/fwk/diagnostics.cpp
         lib/src/fwk/assets.cpp
+        lib/src/fwk/asset_manifest.cpp
+        lib/src/fwk/asset_registry.cpp
         lib/src/fwk/gl_api.cpp
         lib/src/fwk/renderer.cpp
         lib/src/fwk/gpu_resources.cpp
@@ -82,6 +86,8 @@ target_sources(phony
         lib/src/fwk/scene_3d.cpp
         lib/src/fwk/ui.cpp
         lib/src/fwk/pmesh.cpp
+        lib/src/fwk/ptex.cpp
+        lib/src/fwk/psnd.cpp
         lib/src/fwk/gstatea.cpp
         lib/src/fwk/scene.cpp
         lib/src/fwk/smgr.cpp
@@ -117,6 +123,7 @@ target_link_libraries(phony
         OpenGL::GL
         phony_glu
         glm::glm
+        phony::asset_format
         phony_cgltf
         phony_glad
 )

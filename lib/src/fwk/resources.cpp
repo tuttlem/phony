@@ -1,6 +1,8 @@
 #include <phony/fwk/resources.hpp>
+#include <phony/fwk/psnd.hpp>
 
 #include <fstream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -30,6 +32,17 @@ font& font::operator=(font&& other) noexcept { if (this != &other) move_assign(f
 sound::sound(const std::filesystem::path& path) {
    sound_ = Mix_LoadWAV(path.string().c_str());
    if (sound_ == nullptr) throw std::runtime_error("Unable to load sound " + path.string() + ": " + Mix_GetError());
+}
+sound sound::from_psnd(const std::filesystem::path& path) {
+   const auto source = psnd::load(path);
+   if (source.wav.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+      throw std::runtime_error("PSND payload is too large for SDL_mixer");
+   }
+   auto* stream = SDL_RWFromConstMem(source.wav.data(), static_cast<int>(source.wav.size()));
+   if (stream == nullptr) throw std::runtime_error(std::string("Unable to read PSND: ") + SDL_GetError());
+   auto* value = Mix_LoadWAV_RW(stream, 1);
+   if (value == nullptr) throw std::runtime_error(std::string("Unable to load PSND: ") + Mix_GetError());
+   return sound(value);
 }
 sound::~sound() { if (sound_ != nullptr) Mix_FreeChunk(sound_); }
 sound::sound(sound&& other) noexcept : sound_(other.sound_) { other.sound_ = nullptr; }

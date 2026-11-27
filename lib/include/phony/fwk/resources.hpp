@@ -45,6 +45,7 @@ class font {
 class sound {
  public:
    explicit sound(const std::filesystem::path& path);
+   [[nodiscard]] static sound from_psnd(const std::filesystem::path& path);
    ~sound();
    sound(const sound&) = delete;
    sound& operator=(const sound&) = delete;
@@ -52,6 +53,7 @@ class sound {
    sound& operator=(sound&& other) noexcept;
    [[nodiscard]] Mix_Chunk* get() const noexcept { return sound_; }
  private:
+   explicit sound(Mix_Chunk* value) noexcept : sound_(value) {}
    Mix_Chunk* sound_{};
 };
 

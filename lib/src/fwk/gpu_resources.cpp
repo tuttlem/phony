@@ -1,5 +1,7 @@
 #include <phony/fwk/gpu_resources.hpp>
+#include <phony/fwk/ptex.hpp>
 
+#include <limits>
 #include <stdexcept>
 
 namespace phony {
@@ -87,6 +89,26 @@ texture_2d::texture_2d(texture_2d&& other) noexcept
 texture_2d& texture_2d::operator=(texture_2d&& other) noexcept {
    if (this != &other) { reset(); gl_ = other.gl_; name_ = other.name_; width_ = other.width_; height_ = other.height_; other.name_ = 0; }
    return *this;
+}
+texture_2d texture_2d::from_ptex(gl_api& gl, const std::filesystem::path& path) {
+   const auto source = ptex::load(path);
+   if (source.width > static_cast<std::uint32_t>(std::numeric_limits<int>::max()) ||
+       source.height > static_cast<std::uint32_t>(std::numeric_limits<int>::max())) {
+      throw std::runtime_error("PTEX dimensions exceed OpenGL limits");
+   }
+   texture_2d texture(gl, static_cast<int>(source.width), static_cast<int>(source.height),
+                      source.colour_space == ptex_colour_space::srgb ? texture_format::srgb8_alpha8 : texture_format::rgba8,
+                      source.pixels);
+   switch (source.filter) {
+   case ptex_filter::nearest: texture.set_filter(texture_filter::nearest); break;
+   case ptex_filter::linear: texture.set_filter(texture_filter::linear); break;
+   case ptex_filter::linear_mipmap_linear:
+      texture.generate_mipmaps();
+      texture.set_filter(texture_filter::linear_mipmap_linear);
+      break;
+   }
+   texture.set_wrap(source.wrap == ptex_wrap::repeat ? texture_wrap::repeat : texture_wrap::clamp_to_edge);
+   return texture;
 }
 void texture_2d::reset() noexcept { if (name_ != 0) glDeleteTextures(1, &name_); name_ = 0; }
 void texture_2d::set_filter(texture_filter filter) {

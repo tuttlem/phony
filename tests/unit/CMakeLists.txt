@@ -1,0 +1,9 @@
+add_executable(phony-unit-tests timer_tests.cpp)
+target_link_libraries(phony-unit-tests PRIVATE phony::phony)
+add_test(NAME phony.unit COMMAND phony-unit-tests)
+
+if(PHONY_ENABLE_SANITIZERS)
+    # LeakSanitizer cannot run under this project's sandboxed test harness.
+    # AddressSanitizer and UndefinedBehaviorSanitizer remain enabled.
+    set_tests_properties(phony.unit PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+endif()

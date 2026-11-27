@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: >
+          sudo apt-get update && sudo apt-get install -y
+          cmake g++ libgl1-mesa-dev libglu1-mesa-dev libglm-dev liblua5.4-dev
+          libsdl2-dev libsdl2-mixer-dev libsdl2-ttf-dev
+      - name: Configure
+        run: cmake --preset debug
+      - name: Build
+        run: cmake --build --preset debug --parallel 2
+      - name: Test
+        run: ctest --preset debug
+      - name: Sanitizer configure
+        run: cmake --preset asan
+      - name: Sanitizer build and test
+        run: cmake --build --preset asan --parallel 2 && ctest --preset asan
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: brew install sdl2 sdl2_mixer sdl2_ttf lua glm
+      - name: Configure
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Debug
+          -DPHONY_WARNINGS_AS_ERRORS=ON
+          -DCMAKE_PREFIX_PATH="$(brew --prefix sdl2);$(brew --prefix sdl2_mixer);$(brew --prefix sdl2_ttf);$(brew --prefix lua);$(brew --prefix glm)"
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lukka/run-vcpkg@v11
+      - name: Configure
+        shell: pwsh
+        run: >
+          cmake -S . -B build
+          -DPHONY_WARNINGS_AS_ERRORS=ON
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+      - name: Build
+        run: cmake --build build --config Debug --parallel 2
+      - name: Test
+        run: ctest --test-dir build -C Debug --output-on-failure

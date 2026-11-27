@@ -1,0 +1,11 @@
+{
+  "name": "phony",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "glm",
+    "lua",
+    "sdl2",
+    "sdl2-mixer",
+    "sdl2-ttf"
+  ]
+}

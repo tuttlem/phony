@@ -1,125 +1,74 @@
-#  Phony game library
- 
-A bootstrap project for getting game applications up and running, quickly.
+# Phony
 
-![Screenshot](https://github.com/tuttlem/phony/raw/master/data/phony-screen.png)
+Phony is a portable C++20 game-library foundation built on SDL2 and OpenGL.
+It currently retains its original compatibility-profile renderer while the
+roadmap evolves it into a modern, tested 2D and lightweight-3D toolkit.
 
-## Installation
+## Repository layout
 
-Ensure that you have the required dependencies installed locally.
+- `lib/` — reusable runtime library and public headers.
+- `lab/` — interactive diagnostic application; the current rotating-cube scene
+  is its first scene.
+- `tools/` — future asset converters, validators, packers, and inspectors.
+- `tests/` — deterministic automated tests.
+- `examples/` — focused public-API examples.
+- `ROADMAP.md` — the ordered development programme.
 
-You will need:
+## Requirements
 
-* lua
-* libsdl2-dev
-* libsdl2-image-dev
-* libsdl2-mixer-dev
-* libsdl2-net-dev
+- CMake 3.25 or newer
+- A C++20 compiler: GCC 13+, Clang 16+, or MSVC 19.36+ (current releases
+  preferred)
+- SDL2, SDL2_mixer, SDL2_ttf, Lua, OpenGL/GLU, and GLM development packages
+- Ninja is recommended by the supplied presets
 
-```
-pacman -S lua sdl2_gfx sdl2_image sdl2_mixer sdl2_net sdl2_ttf
-```
+On Arch Linux:
 
-## Building
-
-You can now just build the source tree. This has been converted into a [cmake](https://cmake.org/) project.
-
-```
-ccmake .
-```
-
-You should be left with a binary, that built the test application. Run it from the project directory.
-
-```
-bin/phony
+```sh
+sudo pacman -S --needed cmake ninja gcc sdl2 sdl2_mixer sdl2_ttf lua glm glu
 ```
 
-## Development
+## Build and test
 
-### Get Started
-
-To get started, simply copy the entire `phony` project folder and rename it to something appropriate for your project. Remove any source control information from the copied version of the project.
-
-```
-cp -R phony my-app
-
-cd my-app
-rm -Rf .git
+```sh
+cmake --preset debug
+cmake --build --preset debug
+ctest --preset debug
 ```
 
-### Engine
+The executable is `out/build/debug/lab/phony-lab`. Its assets are copied beside
+the executable, so run it from that directory or configure your IDE's working
+directory accordingly.
 
-The game engine is based on the idea of game states, represented by the `game_state` class. The example class that's bundled with the project (inside of `gmain.cpp`) is called `blank_state`.
+Run the AddressSanitizer/UndefinedBehaviorSanitizer configuration with:
 
-```c++
-class blank_state : public game_state {
-public:
-  blank_state() : light1(GL_LIGHT1) {
-    pressed = false;
-  }
-
-  const bool init() {
-    /* state setup code */
-    return game_state::init();
-  }
-
-  const bool teardown() {
-    /* state teardown code */
-    return game_state::teardown();
-  }
-
-  const bool render() {
-    /* frame render code */
-    return true;
-  }
-
-  const bool update(const unsigned int elapsed) {
-    /* frame update code */
-    return !pressed;
-  }
-
-  void key_pressed(const SDL_Event &key) {
-    pressed = true;
-  }
-
-  void resize(const int width, const int height) {
-    std::cout << "resized to " << width << ", " << height << std::endl;
-    scene::resize_3d(width, height);
-  }
-
-};
+```sh
+cmake --preset asan
+cmake --build --preset asan
+ctest --preset asan
 ```
 
-This is then injected into the game engine with the main code:
+## Current application model
 
-```c++
-phony_init(
-  config->get_int("window.width"),
-  config->get_int("window.height"),
-  config->get_string("window.title")
-);
+Games derive from `phony::game_state`, initialise the runtime, and run an
+initial state. The lab source is the current complete reference:
+`lab/src/main.cpp`.
 
-phony_run(std::make_shared<blank_state>());
-phony_teardown();
-```
-
-### Configuration
-
-The configuration system is based on the `lua` language. Free `lua` text is read into the system and is made available through the `config` object.
-
-```c++
+```cpp
 auto config = phony::lua_config::from_file("data/config.lua");
+phony::phony_init(
+    config->get_int("window.width"),
+    config->get_int("window.height"),
+    config->get_string("window.title"));
+phony::phony_run(std::make_shared<my_state>());
+phony::phony_teardown();
 ```
 
-As above now, the `window.width`, `window.height`, and `window.title` values are controllable via the configuration file.
+Lua is currently used for trusted local configuration only. The future cooked
+asset pipeline will place source-format import in `tools`, while the runtime
+loads versioned Phony-native data.
 
-The configuration file itself as you would expect, is quite simple:
+## Contributing
 
-```lua
-window = {
-   width = 640,
-   height = 480,
-   title = "Phony"
-}
-```
-
+See [CONTRIBUTING.md](CONTRIBUTING.md). In particular, keep `lib` independent
+of `lab`, `tests`, `examples`, and `tools`; those targets consume the library.

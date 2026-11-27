@@ -1,4 +1,19 @@
-bin
-build
-.idea
-cmake-build-debug
+# CMake and generated build output
+/build/
+/out/
+/CMakeFiles/
+/CMakeCache.txt
+/cmake_install.cmake
+/compile_commands.json
+/Testing/
+
+# IDEs and editors
+/.idea/
+/.vscode/
+*.swp
+*.swo
+*~
+
+# Platform noise
+.DS_Store
+Thumbs.db

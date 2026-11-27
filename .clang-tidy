@@ -1,0 +1,13 @@
+Checks: >
+  bugprone-*,
+  cppcoreguidelines-*,
+  modernize-*,
+  performance-*,
+  readability-*
+WarningsAsErrors: ''
+HeaderFilterRegex: 'lib/(include|src)/phony/.*'
+CheckOptions:
+  - key: cppcoreguidelines-avoid-magic-numbers.IgnoredIntegerValues
+    value: '0;1;2;3;4'
+  - key: modernize-use-trailing-return-type.MinimalTypeNameLength
+    value: '0'

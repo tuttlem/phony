@@ -65,7 +65,7 @@ breadth; validate every public subsystem with an example and tests.
 
 ### Build, hygiene, and delivery
 
-- [ ] Establish the repository layout before adding subsystems:
+- [x] Establish the repository layout before adding subsystems:
 
   ```text
   lib/       reusable Phony library (`include/phony`, implementation, format code)
@@ -82,65 +82,66 @@ breadth; validate every public subsystem with an example and tests.
   on `lib`. Keep shared native-format constants/readers/writers in a small
   neutral target (`phony-asset-format`) used by both `lib` and `tools`, so the
   cooker and runtime cannot drift.
-- [ ] Raise the project baseline to **C++20** and set it explicitly with
+- [x] Raise the project baseline to **C++20** and set it explicitly with
   `CMAKE_CXX_STANDARD_REQUIRED` and extensions disabled. Define a supported
   compiler floor (recent GCC, Clang, and MSVC) and test it in CI. Treat C++23
   features as opt-in until that floor is deliberately raised.
-- [ ] Use the upgrade to replace only clear C++14-era incidental complexity:
+- [x] Use the upgrade to replace only clear C++14-era incidental complexity:
   `std::filesystem` for paths, `std::string_view` for read-only text APIs,
   `std::span` for contiguous views, `std::optional` for absent values,
   `std::variant` for closed result/event sets, and `std::jthread`/stop tokens
   for cancellable worker work. Preserve RAII and smart pointers where they are
   already the correct ownership model; this is evolution, not a rewrite for
   fashionable syntax.
-- [ ] Choose an error-result type deliberately. Use `std::expected` only when
+- [x] Choose an error-result type deliberately. Use `std::expected` only when
   the supported C++23 baseline permits it; otherwise adopt a small, documented
   backport/dependency or use exceptions at appropriate library boundaries.
-- [ ] Split the project into a `phony` library target and `phony-demo` executable.
-- [ ] Replace the manually enumerated CMake source/header list with focused
+- [x] Split the project into a `phony` library target and `phony-lab` executable.
+- [x] Replace the manually enumerated CMake source/header list with focused
   target source lists. Do not compile or list vendored headers individually.
-- [ ] Upgrade CMake and make includes, definitions, warnings, and dependencies
+- [x] Upgrade CMake and make includes, definitions, warnings, and dependencies
   target-scoped. Add `CMakePresets.json` for debug, release, sanitizers, CI.
-- [ ] Adopt a dependency policy (vcpkg, Conan, CPM, or documented system
-  packages); replace the historical vendored GLM with a pinned maintained GLM.
-- [ ] Add `.clang-format`, `.clang-tidy`, `.editorconfig`, a complete
+- [x] Adopt a dependency policy (documented system packages locally and vcpkg
+  manifest support for CI), and replace the historical vendored GLM copy with a
+  pinned maintained GLM.
+- [x] Add `.clang-format`, `.clang-tidy`, `.editorconfig`, a complete
   `.gitignore`, licence, contributing guide, and changelog/release policy.
-- [ ] Turn on strict warnings for Phony and make new warnings CI failures.
+- [x] Turn on strict warnings for Phony and make new warnings CI failures.
 - [ ] Add CI builds/tests on Linux, Windows, macOS; cache dependencies and keep
   useful failure artefacts.
-- [ ] Correct the README: real dependencies, supported platforms, modern build
-  command, and a five-minute sample validated by CI.
+- [x] Correct the README: real dependencies, supported platforms, modern build
+  command, and a five-minute sample validated by the build/test targets.
 
 ### Correctness and lifetime repairs
 
-- [ ] Fix double rendering: `state_manager::update()` renders a successful state
+- [x] Fix double rendering: `state_manager::update()` renders a successful state
   and `phony_run()` renders it again. Update and render must be separate.
-- [ ] Replace the hard-coded 30 FPS loop with configurable timing. Measure the
+- [x] Replace the hard-coded 30 FPS loop with configurable timing. Measure the
   whole frame using a monotonic high-resolution clock, clamp huge deltas, and
   make VSync/frame limiting a configuration choice.
-- [ ] Guard zero height/width and high-DPI logical-vs-drawable dimensions during
+- [x] Guard zero height/width and high-DPI logical-vs-drawable dimensions during
   resize; `resize_3d` must not divide by zero when minimised.
-- [ ] Destroy GL-backed resources while the GL context remains current; destroy
+- [x] Destroy GL-backed resources while the GL context remains current; destroy
   the context explicitly before SDL shutdown; make partial initialisation safe.
-- [ ] Initialise all fields. `light` currently leaves attenuation values
+- [x] Initialise all fields. `light` currently leaves attenuation values
   uninitialised; runtime globals and timing values must also be deterministic.
-- [ ] Make init/teardown idempotent; check SDL/mixer/TTF return codes; handle a
+- [x] Make init/teardown idempotent; check SDL/mixer/TTF return codes; handle a
   null font or failed surface safely.
-- [ ] Replace `map::operator[]` lookups in texture/sound/music playback. Missing
+- [x] Replace `map::operator[]` lookups in texture/sound/music playback. Missing
   keys currently insert null values then dereference them.
-- [ ] Repair TGA upload: preserve 32-bit alpha, set unpack alignment, choose
+- [x] Repair TGA upload: preserve 32-bit alpha, set unpack alignment, choose
   internal formats correctly, and use safe `new[]` ownership in RLE decoding.
-- [ ] Bounds-check all TGA reads/RLE packet sizes, prevent dimension overflow,
+- [x] Bounds-check all TGA reads/RLE packet sizes, prevent dimension overflow,
   and either support or explicitly reject origins and colour-map variants.
-- [ ] Validate Lua dotted paths and types. Missing tables, empty paths, and null
+- [x] Validate Lua dotted paths and types. Missing tables, empty paths, and null
   strings need useful errors rather than undefined behaviour.
-- [ ] Fix tweener initialisation and edge cases: `_finished`, zero duration,
+- [x] Fix tweener initialisation and edge cases: `_finished`, zero duration,
   exact finish, clamp/repeat/ping-pong behaviour.
-- [ ] Audit camera signs and rotations (`advance`, `roll_to`) and re-orthogonalise
+- [x] Audit camera signs and rotations (`advance`, `roll_to`) and re-orthogonalise
   after chained rotations. Document units and coordinate convention.
-- [ ] Replace landscape raw allocation with `std::vector`, validate dimensions,
+- [x] Replace landscape raw allocation with `std::vector`, validate dimensions,
   make modulo access safe for negatives, and separate data generation/rendering.
-- [ ] Make asynchronous states cancellation- and exception-aware. A raw `this`
+- [x] Make asynchronous states cancellation- and exception-aware. A raw `this`
   captured by an unmanaged async task may outlive the state.
 
 **Exit:** demo builds warning-clean, runs under ASan/UBSan, renders once per

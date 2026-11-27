@@ -6,7 +6,11 @@ namespace phony {
 TTF_Font* text::_font = nullptr;
 
 bool text::init(const std::string& ttf_file, unsigned int size) {
-   _font = TTF_OpenFont(ttf_file.c_str(), size);
+   if (size == 0U || size > static_cast<unsigned int>(std::numeric_limits<int>::max())) {
+      throw std::invalid_argument("font size must fit in a positive int");
+   }
+
+   _font = TTF_OpenFont(ttf_file.c_str(), static_cast<int>(size));
    return _font != nullptr;
 }
 

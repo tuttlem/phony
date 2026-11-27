@@ -7,9 +7,9 @@ extern "C" {
 #include <SDL.h>
 #include <SDL_mixer.h>
 #include <SDL_ttf.h>
+}
 
 #include <phony/gl.hpp>
-}
 
 #include <cstring>
 #include <cstdint>

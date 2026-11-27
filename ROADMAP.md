@@ -107,8 +107,8 @@ breadth; validate every public subsystem with an example and tests.
 - [x] Add `.clang-format`, `.clang-tidy`, `.editorconfig`, a complete
   `.gitignore`, licence, contributing guide, and changelog/release policy.
 - [x] Turn on strict warnings for Phony and make new warnings CI failures.
-- [ ] Add CI builds/tests on Linux, Windows, macOS; cache dependencies and keep
-  useful failure artefacts.
+- [x] Add CI builds/tests on Linux, Windows, and macOS.
+- [ ] Cache CI dependencies and retain useful failure artefacts.
 - [x] Correct the README: real dependencies, supported platforms, modern build
   command, and a five-minute sample validated by the build/test targets.
 

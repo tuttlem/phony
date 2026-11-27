@@ -3,6 +3,7 @@
 
 #define PHONY_LSCAPE_HPP
 
+#include <cstddef>
 #include <vector>
 
 #include <phony/gl.hpp>
@@ -44,7 +45,9 @@ inline float landscape::get_height(int x, int y) const {
    const int xx = ((x % this->_width) + this->_width) % this->_width;
    const int yy = ((y % this->_height) + this->_height) % this->_height;
 
-   return _map[xx + (yy * _width)] * 5.0f;
+   const auto index = static_cast<std::size_t>(xx) +
+                      (static_cast<std::size_t>(yy) * static_cast<std::size_t>(_width));
+   return _map[index] * 5.0f;
 }
 
 } // namespace phony

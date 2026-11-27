@@ -22,6 +22,11 @@ GLM. The historical vendored GLM copy was removed. Dependencies are target
 scoped in CMake; consumer targets link `phony::phony` only. The vcpkg manifest
 pins its builtin baseline so CI dependency resolution is reproducible.
 
+The current renderer uses fixed-function OpenGL, which the macOS SDK marks as
+deprecated. The macOS target suppresses only that SDK diagnostic; project
+warnings remain errors in CI. Replacing the renderer is planned work, not a
+reason to make the existing platform build unusable.
+
 ## Repository boundaries
 
 `lib` has no dependency on `lab`, `tests`, `examples`, or `tools`. The lab is

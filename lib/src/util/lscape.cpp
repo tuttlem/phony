@@ -19,7 +19,9 @@ landscape::landscape(const int w, const int h) {
          const float xx = static_cast<float>(x) / static_cast<float>(this->_width);
          const float yy = static_cast<float>(y) / static_cast<float>(this->_height);
 
-         _map[x + (y * w)] = perlin::perlin_2d(xx, yy, 6, 1.02f);
+         const auto index = static_cast<std::size_t>(x) +
+                            (static_cast<std::size_t>(y) * static_cast<std::size_t>(w));
+         _map[index] = perlin::perlin_2d(xx, yy, 6, 1.02f);
       }
    }
 }

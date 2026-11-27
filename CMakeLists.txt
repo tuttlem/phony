@@ -31,6 +31,10 @@ find_package(glm CONFIG REQUIRED)
 add_library(phony_glu INTERFACE)
 if(APPLE)
     target_link_libraries(phony_glu INTERFACE OpenGL::GL)
+elseif(WIN32)
+    # GLU headers are supplied by the Windows SDK's compiler environment, not
+    # a separately discoverable package include directory.
+    target_link_libraries(phony_glu INTERFACE glu32)
 else()
     find_path(PHONY_GLU_INCLUDE_DIR NAMES GL/glu.h REQUIRED)
     find_library(PHONY_GLU_LIBRARY NAMES GLU glu32 REQUIRED)
@@ -91,6 +95,11 @@ if(MSVC)
     endif()
 else()
     target_compile_options(phony PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    if(APPLE)
+        # The current fixed-function renderer necessarily uses APIs deprecated
+        # by the macOS SDK. Keep strict warnings meaningful for Phony code.
+        target_compile_options(phony PRIVATE -Wno-deprecated-declarations)
+    endif()
     if(PHONY_WARNINGS_AS_ERRORS)
         target_compile_options(phony PRIVATE -Werror)
     endif()

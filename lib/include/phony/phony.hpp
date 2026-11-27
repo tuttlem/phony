@@ -14,9 +14,12 @@
 #include "fwk/game_app.hpp"
 #include "fwk/log.hpp"
 #include "fwk/resources.hpp"
+#include "fwk/screenshot.hpp"
+#include "fwk/settings.hpp"
 #include "fwk/diagnostics.hpp"
 #include "fwk/assets.hpp"
 #include "fwk/asset_registry.hpp"
+#include "fwk/gpu_asset_cache.hpp"
 #include "fwk/renderer.hpp"
 #include "fwk/gpu_resources.hpp"
 #include "fwk/sprite_batch.hpp"
@@ -32,6 +35,8 @@
 #include "fwk/pmesh.hpp"
 #include "fwk/ptex.hpp"
 #include "fwk/psnd.hpp"
+#include "fwk/pskel.hpp"
+#include "fwk/panim.hpp"
 #include "fwk/debug_draw.hpp"
 
 #endif // PHONY_PHONY_HPP

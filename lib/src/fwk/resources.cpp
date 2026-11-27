@@ -29,12 +29,20 @@ font::~font() { if (font_ != nullptr) TTF_CloseFont(font_); }
 font::font(font&& other) noexcept : font_(other.font_) { other.font_ = nullptr; }
 font& font::operator=(font&& other) noexcept { if (this != &other) move_assign(font_, other.font_, TTF_CloseFont); return *this; }
 
-sound::sound(const std::filesystem::path& path) {
-   sound_ = Mix_LoadWAV(path.string().c_str());
-   if (sound_ == nullptr) throw std::runtime_error("Unable to load sound " + path.string() + ": " + Mix_GetError());
-}
+sound::sound(const std::filesystem::path& path) : sound(from_psnd(path)) {}
 sound sound::from_psnd(const std::filesystem::path& path) {
    const auto source = psnd::load(path);
+   if (source.wav.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+      throw std::runtime_error("PSND payload is too large for SDL_mixer");
+   }
+   auto* stream = SDL_RWFromConstMem(source.wav.data(), static_cast<int>(source.wav.size()));
+   if (stream == nullptr) throw std::runtime_error(std::string("Unable to read PSND: ") + SDL_GetError());
+   auto* value = Mix_LoadWAV_RW(stream, 1);
+   if (value == nullptr) throw std::runtime_error(std::string("Unable to load PSND: ") + Mix_GetError());
+   return sound(value);
+}
+sound sound::from_psnd(std::span<const std::byte> bytes) {
+   const auto source = psnd::load(bytes);
    if (source.wav.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
       throw std::runtime_error("PSND payload is too large for SDL_mixer");
    }
@@ -48,9 +56,20 @@ sound::~sound() { if (sound_ != nullptr) Mix_FreeChunk(sound_); }
 sound::sound(sound&& other) noexcept : sound_(other.sound_) { other.sound_ = nullptr; }
 sound& sound::operator=(sound&& other) noexcept { if (this != &other) move_assign(sound_, other.sound_, Mix_FreeChunk); return *this; }
 
-music::music(const std::filesystem::path& path) {
-   music_ = Mix_LoadMUS(path.string().c_str());
-   if (music_ == nullptr) throw std::runtime_error("Unable to load music " + path.string() + ": " + Mix_GetError());
+music::music(const std::filesystem::path& path) : music(from_psnd(path)) {}
+music music::from_psnd(const std::filesystem::path& path) {
+   return from_psnd(read_binary_file(path));
+}
+music music::from_psnd(std::span<const std::byte> bytes) {
+   const auto source = psnd::load(bytes);
+   if (source.wav.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+      throw std::runtime_error("PSND payload is too large for SDL_mixer");
+   }
+   auto* stream = SDL_RWFromConstMem(source.wav.data(), static_cast<int>(source.wav.size()));
+   if (stream == nullptr) throw std::runtime_error(std::string("Unable to read PSND: ") + SDL_GetError());
+   auto* value = Mix_LoadMUS_RW(stream, 1);
+   if (value == nullptr) throw std::runtime_error(std::string("Unable to load PSND music: ") + Mix_GetError());
+   return music(value);
 }
 music::~music() { if (music_ != nullptr) Mix_FreeMusic(music_); }
 music::music(music&& other) noexcept : music_(other.music_) { other.music_ = nullptr; }

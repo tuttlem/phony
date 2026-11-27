@@ -40,8 +40,8 @@ class music_piece {
 /** Centralises sound and music management for the application */
 class sound_manager : public singleton_manager<sound_manager> {
  public:
-   bool load_sound_from_wav(const std::string& key, const std::string& filename);
-   bool load_music_from_wav(const std::string& key, const std::string& filename);
+   bool load_sound_from_psnd(const std::string& key, const std::string& filename);
+   bool load_music_from_psnd(const std::string& key, const std::string& filename);
 
    void toggle_music(void);
    void stop_music(void);

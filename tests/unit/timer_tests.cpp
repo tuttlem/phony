@@ -28,6 +28,16 @@ template <typename Function> void expect_throws(Function&& function, const char*
    expect(false, message);
 }
 
+template <typename Function> void expect_error_contains(Function&& function, std::string_view expected, const char* message) {
+   try {
+      function();
+   } catch (const std::exception& error) {
+      expect(std::string_view(error.what()).find(expected) != std::string_view::npos, message);
+      return;
+   }
+   expect(false, message);
+}
+
 class counting_state final : public phony::game_state {
  public:
    bool init() override {
@@ -125,29 +135,6 @@ void test_lua_validation() {
    std::filesystem::remove(path);
 }
 
-void test_tga_validation() {
-   const auto path = std::filesystem::temp_directory_path() / "phony-invalid.tga";
-   std::ofstream(path, std::ios::binary).put('\0');
-   expect_throws([&] { static_cast<void>(phony::tga::from_file(path.string())); },
-                 "truncated TGA files are rejected");
-
-   {
-      std::ofstream output(path, std::ios::binary);
-      const std::array<unsigned char, 12> header = {0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-      const std::array<unsigned char, 6> image_header = {1, 0, 1, 0, 24, 0};
-      const unsigned char oversized_packet = 0xFF;
-      output.write(reinterpret_cast<const char*>(header.data()),
-                   static_cast<std::streamsize>(header.size()));
-      output.write(reinterpret_cast<const char*>(image_header.data()),
-                   static_cast<std::streamsize>(image_header.size()));
-      output.write(reinterpret_cast<const char*>(&oversized_packet), sizeof(oversized_packet));
-   }
-   expect_throws([&] { static_cast<void>(phony::tga::from_file(path.string())); },
-                 "oversized TGA RLE packets are rejected");
-
-   std::filesystem::remove(path);
-}
-
 void test_asset_container_validation() {
    const auto path = std::filesystem::temp_directory_path() / "phony-unit.asset";
    phony::asset_format::writer payload;
@@ -173,6 +160,37 @@ void test_asset_container_validation() {
    std::filesystem::remove(path);
 }
 
+void test_asset_container_malformed_corpus() {
+   const auto path = std::filesystem::temp_directory_path() / "phony-container-corpus.asset";
+   phony::asset_format::writer payload;
+   payload.write_u32(0xC0FFEEU);
+   phony::asset_format::write_container(
+       path, phony::asset_format::make_magic('T', 'E', 'S', 'T'), 1, payload.bytes());
+
+   const auto valid = phony::read_binary_file(path);
+   for (std::size_t size = 0; size < valid.size(); ++size) {
+      {
+         std::ofstream output(path, std::ios::binary | std::ios::trunc);
+         output.write(reinterpret_cast<const char*>(valid.data()), static_cast<std::streamsize>(size));
+      }
+      expect_throws([&] { static_cast<void>(phony::asset_format::read_container(path)); },
+                    "asset container rejects every truncated corpus input");
+   }
+
+   auto expect_corrupt = [&](std::size_t offset, std::byte value, const char* message) {
+      auto corrupt = valid;
+      corrupt[offset] = value;
+      std::ofstream output(path, std::ios::binary | std::ios::trunc);
+      output.write(reinterpret_cast<const char*>(corrupt.data()), static_cast<std::streamsize>(corrupt.size()));
+      expect_throws([&] { static_cast<void>(phony::asset_format::read_container(path)); }, message);
+   };
+   expect_corrupt(6, std::byte{0}, "asset container rejects an invalid header-size field");
+   expect_corrupt(16, std::byte{0}, "asset container rejects a corrupted checksum field");
+   expect_corrupt(20, std::byte{1}, "asset container rejects a non-zero reserved field");
+   expect_corrupt(24, std::byte{0}, "asset container rejects a corrupted payload corpus input");
+   std::filesystem::remove(path);
+}
+
 void test_ptex_round_trip() {
    const auto path = std::filesystem::temp_directory_path() / "phony-unit.ptex";
    phony::ptex source;
@@ -183,6 +201,7 @@ void test_ptex_round_trip() {
    source.wrap = phony::ptex_wrap::clamp_to_edge;
    source.pixels = {std::byte{0x10}, std::byte{0x20}, std::byte{0x30}, std::byte{0x40},
                     std::byte{0x50}, std::byte{0x60}, std::byte{0x70}, std::byte{0x80}};
+   source.generate_mipmaps();
    source.save(path);
 
    const auto loaded = phony::ptex::load(path);
@@ -190,6 +209,8 @@ void test_ptex_round_trip() {
           "PTEX round trip preserves dimensions and RGBA pixels");
    expect(loaded.colour_space == source.colour_space && loaded.filter == source.filter && loaded.wrap == source.wrap,
           "PTEX round trip preserves texture metadata");
+   expect(loaded.mipmaps == source.mipmaps && loaded.mipmaps.size() == 1,
+          "PTEX round trip preserves the complete cooked mip chain");
    std::filesystem::remove(path);
 }
 
@@ -221,8 +242,14 @@ void test_asset_manifest() {
 void test_asset_archive_mount() {
    const auto directory = std::filesystem::temp_directory_path() / "phony-unit-archive";
    std::filesystem::create_directories(directory);
+   phony::ptex texture;
+   texture.width = 1;
+   texture.height = 1;
+   texture.pixels = {std::byte{0x12}, std::byte{0x34}, std::byte{0x56}, std::byte{0x78}};
+   const auto texture_path = directory / "brick.ptex";
+   texture.save(texture_path);
    phony::asset_archive source;
-   source.entries = {{{"brick.ptex", phony::asset_type::texture}, {std::byte{0xAB}, std::byte{0xCD}}}};
+   source.entries = {{{"brick.ptex", phony::asset_type::texture}, phony::read_binary_file(texture_path)}};
    const auto archive_path = directory / "data.parchive";
    source.save(archive_path);
    const auto loaded = phony::asset_archive::load(archive_path);
@@ -232,6 +259,12 @@ void test_asset_archive_mount() {
    store.mount_archive(loaded);
    expect(store.read("brick.ptex") == source.entries.front().bytes,
           "asset store reads cooked assets from a mounted archive");
+   expect(phony::ptex::load(store.read("brick.ptex")).pixels == texture.pixels,
+          "native PTEX loading accepts VFS/archive bytes without a filesystem path");
+   phony::asset_archive mismatched;
+   mismatched.entries = {{{"wrong.ptex", phony::asset_type::texture}, {std::byte{0}}}};
+   expect_throws([&] { mismatched.validate(); },
+                 "asset archive rejects a declared type with malformed cooked payload bytes");
    std::filesystem::remove_all(directory);
 }
 
@@ -255,29 +288,141 @@ void test_asset_watcher() {
 void test_asset_registry() {
    const auto directory = std::filesystem::temp_directory_path() / "phony-unit-registry";
    std::filesystem::create_directories(directory);
-   std::ofstream(directory / "brick.ptex", std::ios::binary).write("PTEX", 4);
+   phony::ptex texture;
+   texture.width = 1;
+   texture.height = 1;
+   texture.pixels = {std::byte{0}, std::byte{0}, std::byte{0}, std::byte{0xFF}};
+   texture.save(directory / "brick.ptex");
    phony::asset_store store(directory);
-   phony::asset_registry registry(store, 4);
+   phony::asset_registry registry(store, 64);
    expect(registry.state(registry.placeholder(phony::asset_type::texture)) == phony::asset_load_state::ready,
           "typed asset registry supplies a ready texture placeholder");
    const auto handle = registry.request(phony::asset_type::texture, "brick.ptex");
    registry.load(handle);
-   expect(registry.state(handle) == phony::asset_load_state::ready && registry.bytes(handle).size() == 4,
-          "typed asset registry loads cooked bytes and accounts for CPU memory");
+   expect(registry.state(handle) == phony::asset_load_state::ready && !registry.bytes(handle).empty(),
+          "typed asset registry loads type-validated cooked bytes and accounts for CPU memory");
    registry.unload(handle);
    expect(registry.state(handle) == phony::asset_load_state::unloaded && registry.memory().cpu_bytes == 0,
           "typed asset registry releases its CPU allocation");
+   std::ofstream(directory / "wrong.ptex", std::ios::binary).write("bad", 3);
+   const auto wrong = registry.request(phony::asset_type::texture, "wrong.ptex");
+   registry.load(wrong);
+   expect(registry.state(wrong) == phony::asset_load_state::failed && !registry.failure(wrong).empty(),
+          "typed asset registry retains a contextual failure for malformed cooked data");
+   registry.reload_changed(std::array<std::string, 1>{"./brick.ptex"});
+   expect(registry.state(handle) == phony::asset_load_state::ready,
+          "asset hot reload canonicalizes watcher paths before matching typed handles");
+   registry.unload(handle);
+   registry.load_async(handle);
+   for (int attempt = 0; attempt < 100 && registry.state(handle) == phony::asset_load_state::loading; ++attempt) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      registry.poll_loads();
+   }
+   expect(registry.state(handle) == phony::asset_load_state::ready,
+          "typed asset registry decodes cooked assets on a worker and commits completed work when polled");
    std::filesystem::remove_all(directory);
 }
 
 void test_psnd_round_trip() {
    const auto path = std::filesystem::temp_directory_path() / "phony-unit.psnd";
    phony::psnd source;
-   source.wav = {std::byte{'R'}, std::byte{'I'}, std::byte{'F'}, std::byte{'F'},
-                 std::byte{0}, std::byte{0}, std::byte{0}, std::byte{0},
-                 std::byte{'W'}, std::byte{'A'}, std::byte{'V'}, std::byte{'E'}};
+   source.wav = {std::byte{'R'}, std::byte{'I'}, std::byte{'F'}, std::byte{'F'}, std::byte{38}, std::byte{0}, std::byte{0}, std::byte{0},
+                 std::byte{'W'}, std::byte{'A'}, std::byte{'V'}, std::byte{'E'}, std::byte{'f'}, std::byte{'m'}, std::byte{'t'}, std::byte{' '},
+                 std::byte{16}, std::byte{0}, std::byte{0}, std::byte{0}, std::byte{1}, std::byte{0}, std::byte{1}, std::byte{0},
+                 std::byte{0x40}, std::byte{0x1F}, std::byte{0}, std::byte{0}, std::byte{0x40}, std::byte{0x1F}, std::byte{0}, std::byte{0},
+                 std::byte{1}, std::byte{0}, std::byte{8}, std::byte{0}, std::byte{'d'}, std::byte{'a'}, std::byte{'t'}, std::byte{'a'},
+                 std::byte{1}, std::byte{0}, std::byte{0}, std::byte{0}, std::byte{0x80}, std::byte{0}};
    source.save(path);
    expect(phony::psnd::load(path).wav == source.wav, "PSND round trip preserves validated WAV payloads");
+   expect(phony::psnd::load(phony::read_binary_file(path)).wav == source.wav,
+          "PSND loading accepts native VFS/archive bytes");
+   std::filesystem::remove(path);
+}
+
+void test_skeleton_animation_round_trip() {
+   const auto skeleton_path = std::filesystem::temp_directory_path() / "phony-unit.pskel";
+   const auto animation_path = std::filesystem::temp_directory_path() / "phony-unit.panim";
+   phony::pskel skeleton; skeleton.joints = {{"root", -1}, {"hand", 0}}; skeleton.save(skeleton_path);
+   expect(phony::pskel::load(skeleton_path).joints.size() == 2, "PSKEL round trip preserves validated joints");
+   phony::panim animation; animation.clips = {{"idle", 0.0F}, {"wave", 1.0F}}; animation.save(animation_path);
+   expect(phony::panim::load(animation_path).clips.size() == 2, "PANIM round trip preserves validated clips");
+   phony::asset_archive archive;
+   archive.entries = {{{"rig.pskel", phony::asset_type::skeleton,}, phony::read_binary_file(skeleton_path)},
+                      {{"wave.panim", phony::asset_type::animation,}, phony::read_binary_file(animation_path)}};
+   archive.validate();
+   phony::pskel invalid; invalid.joints = {{"bad", 2}};
+   invalid.save(skeleton_path);
+   expect_throws([&] { static_cast<void>(phony::pskel::load(skeleton_path)); }, "PSKEL rejects invalid parent indices");
+   std::filesystem::remove(skeleton_path); std::filesystem::remove(animation_path);
+}
+
+void test_settings_layers_and_recovery() {
+   const auto path = std::filesystem::temp_directory_path() / "phony-unit-settings.toml";
+   phony::settings values({
+       {"video.width", {std::int64_t{640}, true}},
+       {"video.vsync", {true, true}},
+       {"build.channel", {std::string("dev"), false}},
+   });
+   values.apply_cli_override("video.width=800");
+   expect(std::get<std::int64_t>(values.get("video.width")) == 800, "settings applies typed CLI overrides");
+   expect_throws([&] { values.apply_cli_override("video.width=true"); }, "settings rejects override type changes");
+   values.save_user(path);
+   values.apply_cli_override("video.width=640");
+   values.load_user(path);
+   expect(std::get<std::int64_t>(values.get("video.width")) == 800, "settings reloads atomically saved user preferences");
+   values.apply_cli_override("video.width=640");
+   values.save_user(path);
+   {
+      std::ofstream corrupt(path, std::ios::trunc);
+      corrupt << "not valid toml";
+   }
+   values.load_user(path);
+   expect(values.recovered_from_backup(), "settings recovers from the previous backup after corrupt preferences");
+   std::filesystem::remove(path);
+   std::filesystem::remove(path.string() + ".bak");
+}
+
+void test_settings_migration() {
+   const auto path = std::filesystem::temp_directory_path() / "phony-unit-settings-migration.toml";
+   {
+      std::ofstream output(path);
+      output << "settings_version = 1\nlegacy_width = 720\n";
+   }
+   phony::settings values({{"video.width", {std::int64_t{640}, true}}}, 2);
+   values.add_migration(1, [](phony::settings_map& document) {
+      const auto legacy = document.find("legacy_width");
+      if (legacy != document.end()) { document.emplace("video.width", legacy->second); document.erase(legacy); }
+   });
+   values.load_user(path);
+   expect(std::get<std::int64_t>(values.get("video.width")) == 720,
+          "settings applies declared version migrations before schema validation");
+   std::filesystem::remove(path);
+}
+
+void test_settings_source_locations() {
+   const auto path = std::filesystem::temp_directory_path() / "phony-unit-invalid-settings.toml";
+   std::filesystem::remove(path.string() + ".bak");
+   {
+      std::ofstream output(path);
+      output << "video.width =\n";
+   }
+   phony::settings values({{"video.width", {std::int64_t{640}, true}}});
+   expect_error_contains([&] { values.load_user(path); }, path.string() + ": invalid TOML scalar at line 1",
+                         "settings diagnostics include the settings file and line number");
+   std::filesystem::remove(path);
+   std::filesystem::remove(path.string() + ".bak");
+}
+
+void test_screenshot_tga_encoding() {
+   const auto path = std::filesystem::temp_directory_path() / "phony-unit-screenshot.tga";
+   const std::array pixels = {std::byte{0x10}, std::byte{0x20}, std::byte{0x30}, std::byte{0x40}};
+   phony::write_tga_screenshot(path, 1, 1, pixels);
+   const auto bytes = phony::read_binary_file(path);
+   expect(bytes.size() == 22 && bytes[2] == std::byte{2} && bytes[16] == std::byte{32},
+          "screenshot writer emits a 32-bit true-colour TGA header");
+   expect(bytes[18] == std::byte{0x30} && bytes[19] == std::byte{0x20} && bytes[20] == std::byte{0x10} && bytes[21] == std::byte{0x40},
+          "screenshot writer converts OpenGL RGBA pixels to TGA BGRA order");
+   expect_throws([&] { phony::write_tga_screenshot(path, 1, 1, {}); }, "screenshot writer rejects mismatched pixel data");
    std::filesystem::remove(path);
 }
 
@@ -414,6 +559,8 @@ void test_pmesh_round_trip() {
           "PMESH round trip preserves indexed geometry and bounds");
    expect(loaded.materials == source.materials && loaded.nodes[0].name == "root" && loaded.skeletons == source.skeletons &&
           loaded.animations == source.animations, "PMESH round trip preserves content references");
+   expect(phony::pmesh::load(phony::read_binary_file(path)).indices == source.indices,
+          "PMESH loading accepts native VFS/archive bytes");
    std::filesystem::remove(path);
 }
 
@@ -434,6 +581,29 @@ void test_gltf_import() {
    const auto cooked = phony::pmesh::from_gltf(directory / "mesh.gltf");
    expect(cooked.vertices.size() == 3 && cooked.indices == std::vector<std::uint32_t>({0, 1, 2}), "GLTF importer cooks indexed positions");
    expect(cooked.bounds.maximum == glm::vec3(1.0F, 0.0F, 1.0F) && cooked.nodes[0].name == "root", "GLTF importer preserves bounds and nodes");
+   {
+      std::string json = R"({"asset":{"version":"2.0"},"buffers":[{"byteLength":42}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":6}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5123,"count":3,"type":"SCALAR"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}],"nodes":[{"name":"root","mesh":0}],"scenes":[{"nodes":[0]}],"scene":0})";
+      while (json.size() % 4U != 0U) json.push_back(' ');
+      std::vector<std::byte> binary(sizeof(positions) + sizeof(indices));
+      std::memcpy(binary.data(), positions.data(), sizeof(positions));
+      std::memcpy(binary.data() + sizeof(positions), indices.data(), sizeof(indices));
+      while (binary.size() % 4U != 0U) binary.push_back(std::byte{});
+      const auto glb = directory / "mesh.glb";
+      std::ofstream output(glb, std::ios::binary);
+      const auto write_u32 = [&output](std::uint32_t value) {
+         const std::array<char, 4> encoded = {static_cast<char>(value & 0xFFU), static_cast<char>((value >> 8U) & 0xFFU),
+                                             static_cast<char>((value >> 16U) & 0xFFU), static_cast<char>((value >> 24U) & 0xFFU)};
+         output.write(encoded.data(), static_cast<std::streamsize>(encoded.size()));
+      };
+      write_u32(0x46546C67U); write_u32(2U); write_u32(static_cast<std::uint32_t>(12U + 8U + json.size() + 8U + binary.size()));
+      write_u32(static_cast<std::uint32_t>(json.size())); write_u32(0x4E4F534AU);
+      output.write(json.data(), static_cast<std::streamsize>(json.size()));
+      write_u32(static_cast<std::uint32_t>(binary.size())); write_u32(0x004E4942U);
+      output.write(reinterpret_cast<const char*>(binary.data()), static_cast<std::streamsize>(binary.size()));
+   }
+   const auto cooked_glb = phony::pmesh::from_gltf(directory / "mesh.glb");
+   expect(cooked_glb.vertices.size() == 3 && cooked_glb.indices == std::vector<std::uint32_t>({0, 1, 2}),
+          "GLB importer cooks indexed Blender-compatible mesh data");
    std::filesystem::remove_all(directory);
 }
 
@@ -548,11 +718,16 @@ int main() {
    test_tweener_boundaries();
    test_async_state_cancellation();
    test_lua_validation();
-   test_tga_validation();
    test_asset_container_validation();
+   test_asset_container_malformed_corpus();
    test_ptex_round_trip();
    test_asset_manifest();
    test_psnd_round_trip();
+   test_skeleton_animation_round_trip();
+   test_settings_layers_and_recovery();
+   test_settings_migration();
+   test_settings_source_locations();
+   test_screenshot_tga_encoding();
    test_asset_archive_mount();
    test_asset_watcher();
    test_asset_registry();

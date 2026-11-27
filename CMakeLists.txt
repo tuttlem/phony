@@ -14,6 +14,7 @@ option(PHONY_BUILD_LAB "Build the interactive Phony diagnostic lab" ON)
 option(PHONY_BUILD_EXAMPLES "Build focused Phony examples" ON)
 option(PHONY_BUILD_TESTS "Build Phony tests" ON)
 option(PHONY_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(PHONY_BUILD_FUZZERS "Build libFuzzer targets (Clang only)" OFF)
 option(PHONY_WARNINGS_AS_ERRORS "Treat Phony warnings as errors" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -69,10 +70,13 @@ target_sources(phony
         lib/src/fwk/input.cpp
         lib/src/fwk/log.cpp
         lib/src/fwk/resources.cpp
+        lib/src/fwk/screenshot.cpp
+        lib/src/fwk/settings.cpp
         lib/src/fwk/diagnostics.cpp
         lib/src/fwk/assets.cpp
         lib/src/fwk/asset_manifest.cpp
         lib/src/fwk/asset_registry.cpp
+        lib/src/fwk/gpu_asset_cache.cpp
         lib/src/fwk/gl_api.cpp
         lib/src/fwk/renderer.cpp
         lib/src/fwk/gpu_resources.cpp
@@ -88,6 +92,8 @@ target_sources(phony
         lib/src/fwk/pmesh.cpp
         lib/src/fwk/ptex.cpp
         lib/src/fwk/psnd.cpp
+        lib/src/fwk/pskel.cpp
+        lib/src/fwk/panim.cpp
         lib/src/fwk/gstatea.cpp
         lib/src/fwk/scene.cpp
         lib/src/fwk/smgr.cpp
@@ -101,7 +107,6 @@ target_sources(phony
         lib/src/util/rgba.cpp
         lib/src/util/strutil.cpp
         lib/src/util/text.cpp
-        lib/src/util/tga.cpp
 )
 
 target_include_directories(phony
@@ -161,7 +166,18 @@ if(PHONY_BUILD_EXAMPLES)
 endif()
 
 add_subdirectory(tools)
+if(PHONY_BUILD_LAB)
+    add_dependencies(phony-lab phony-tools)
+    add_dependencies(phony-lab-package phony-tools)
+endif()
 
 if(PHONY_BUILD_TESTS AND BUILD_TESTING)
     add_subdirectory(tests)
+endif()
+
+if(PHONY_BUILD_FUZZERS)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        message(FATAL_ERROR "PHONY_BUILD_FUZZERS requires Clang/libFuzzer")
+    endif()
+    add_subdirectory(tests/fuzz)
 endif()

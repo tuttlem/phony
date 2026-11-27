@@ -44,8 +44,10 @@ class font {
 
 class sound {
  public:
+   // Filesystem construction accepts cooked PSND only.
    explicit sound(const std::filesystem::path& path);
    [[nodiscard]] static sound from_psnd(const std::filesystem::path& path);
+   [[nodiscard]] static sound from_psnd(std::span<const std::byte> bytes);
    ~sound();
    sound(const sound&) = delete;
    sound& operator=(const sound&) = delete;
@@ -59,7 +61,10 @@ class sound {
 
 class music {
  public:
+   // Filesystem construction accepts cooked PSND only.
    explicit music(const std::filesystem::path& path);
+   [[nodiscard]] static music from_psnd(const std::filesystem::path& path);
+   [[nodiscard]] static music from_psnd(std::span<const std::byte> bytes);
    ~music();
    music(const music&) = delete;
    music& operator=(const music&) = delete;
@@ -67,6 +72,7 @@ class music {
    music& operator=(music&& other) noexcept;
    [[nodiscard]] Mix_Music* get() const noexcept { return music_; }
  private:
+   explicit music(Mix_Music* value) noexcept : music_(value) {}
    Mix_Music* music_{};
 };
 

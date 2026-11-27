@@ -1,5 +1,6 @@
 
 #include <phony/stdinc.hpp>
+#include <phony/fwk/psnd.hpp>
 
 namespace phony {
 
@@ -17,12 +18,14 @@ music_piece::~music_piece(void) {
    }
 }
 
-bool sound_manager::load_sound_from_wav(const std::string& key, const std::string& filename) {
+bool sound_manager::load_sound_from_psnd(const std::string& key, const std::string& filename) {
    if (_sounds.find(key) != _sounds.end()) {
       return false;
    }
 
-   Mix_Chunk* chunk = Mix_LoadWAV(filename.c_str());
+   const auto cooked = psnd::load(filename);
+   auto* stream = SDL_RWFromConstMem(cooked.wav.data(), static_cast<int>(cooked.wav.size()));
+   Mix_Chunk* chunk = stream == nullptr ? nullptr : Mix_LoadWAV_RW(stream, 1);
 
    if (chunk == nullptr) {
       return false;
@@ -32,12 +35,14 @@ bool sound_manager::load_sound_from_wav(const std::string& key, const std::strin
    return true;
 }
 
-bool sound_manager::load_music_from_wav(const std::string& key, const std::string& filename) {
+bool sound_manager::load_music_from_psnd(const std::string& key, const std::string& filename) {
    if (_musics.find(key) != _musics.end()) {
       return false;
    }
 
-   Mix_Music* music = Mix_LoadMUS(filename.c_str());
+   const auto cooked = psnd::load(filename);
+   auto* stream = SDL_RWFromConstMem(cooked.wav.data(), static_cast<int>(cooked.wav.size()));
+   Mix_Music* music = stream == nullptr ? nullptr : Mix_LoadMUS_RW(stream, 1);
 
    if (music == nullptr) {
       return false;

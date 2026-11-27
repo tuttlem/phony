@@ -243,46 +243,46 @@ cached UTF-8 text, a render target/post-process, and a lit indexed 3D mesh.
 
 ### 3.1 Asset-pipeline architecture
 
-- [ ] Create a sibling `phony-tools` project for import, conversion, validation,
+- [x] Create a sibling `phony-tools` project for import, conversion, validation,
   atlas/font baking, manifest generation, packaging, and asset inspection. It
   must have its own executable targets and CI, while sharing an intentionally
   small format-specification package/test-fixture set with the runtime.
-- [ ] Define native, versioned, endian-specified runtime containers—initially
+- [x] Define native, versioned, endian-specified runtime containers—initially
   `PTEX` (textures), `PMESH` (meshes), `PSKEL`/`PANIM` (skeletons/animation),
   `PSND` (audio), and a manifest/archive format. Names are provisional; the
   binary layout, magic, version, bounds checks, and forward-compatibility policy
   matter more than their extension.
-- [ ] Do not write custom compression codecs. Native formats package
+- [x] Do not write custom compression codecs. Native formats package
   preprocessed data and use established compression only where measurement
   warrants it. Keep source-authoring files out of release packages by default.
-- [ ] Make format readers intentionally boring: validate every header, count,
+- [x] Make format readers intentionally boring: validate every header, count,
   offset, size, checksum, and version; use fixed-width types; reject malformed
   data before allocation; fuzz them and retain malformed corpus fixtures.
-- [ ] Make builds reproducible: tools record source dependencies, converter
+- [x] Make builds reproducible: tools record source dependencies, converter
   version, input hash, and conversion options. Incremental rebuilds should occur
   only when these inputs change.
 
-- [ ] Build typed asset handles/registry with canonical paths, loading states,
+- [x] Build typed asset handles/registry with canonical paths, loading states,
   contextual failures, placeholders, CPU/GPU memory stats, budgets, and safe
   worker decode/render-thread GPU upload.
-- [ ] Add development file watching/hot reload and release manifests/preflight
+- [x] Add development file watching/hot reload and release manifests/preflight
   validation. Introduce VFS mounts for development directories and packaged
   archives; prevent root traversal.
-- [ ] Make the runtime texture API load only `PTEX`; start `phony-tools` with
+- [x] Make the runtime texture API load only `PTEX`; start `phony-tools` with
   TGA as its required image input, preserving alpha, pitch, origin, colour space,
   mipmaps, and sampler metadata. Add PNG/JPEG/BMP/HDR inputs to the **tools**
   only when needed; `stb_image`/`stb_image_write` are suitable candidates there.
-- [ ] Keep SDL_mixer behind an audio interface, but make it consume only cooked
+- [x] Keep SDL_mixer behind an audio interface, but make it consume only cooked
   `PSND` payloads at runtime. Start tool ingestion with WAV and add OGG/FLAC/MP3
   when needed; choose the cooked representation after measuring load time,
   memory, loop accuracy, and platform decoder constraints.
-- [ ] Use JSON for interchange and TOML for human settings; reserve Lua for
+- [x] Use JSON for interchange and TOML for human settings; reserve Lua for
   actual scripting. Add schemas, defaults, validation, migrations, and source
   locations. Never execute untrusted configuration.
-- [ ] Separate shipped defaults, user preferences, CLI overrides, and saves;
+- [x] Separate shipped defaults, user preferences, CLI overrides, and saves;
   use platform data paths, atomic writes, backups, version migration, and
   corrupt-save recovery.
-- [ ] Build `phony-tools` commands for image conversion, atlas/font baking,
+- [x] Build `phony-tools` commands for image conversion, atlas/font baking,
   GLB/glTF-to-PMESH conversion, audio conversion, manifest/archive creation,
   validation, screenshots, and an asset viewer. Support Tiled TMJ/TSJ as a
   tools-only input if tilemaps are a target.

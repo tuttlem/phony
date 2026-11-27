@@ -99,11 +99,53 @@ texture_2d texture_2d::from_ptex(gl_api& gl, const std::filesystem::path& path) 
    texture_2d texture(gl, static_cast<int>(source.width), static_cast<int>(source.height),
                       source.colour_space == ptex_colour_space::srgb ? texture_format::srgb8_alpha8 : texture_format::rgba8,
                       source.pixels);
+   auto upload_mips = [&texture, &source] {
+      texture.bind(0);
+      auto width = source.width;
+      auto height = source.height;
+      for (std::size_t level = 0; level < source.mipmaps.size(); ++level) {
+         width = std::max(1U, width / 2U); height = std::max(1U, height / 2U);
+         glTexImage2D(GL_TEXTURE_2D, static_cast<GLint>(level + 1U), source.colour_space == ptex_colour_space::srgb ? GL_SRGB8_ALPHA8 : GL_RGBA8, static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+                      GL_RGBA, GL_UNSIGNED_BYTE, source.mipmaps[level].data());
+      }
+   };
+   upload_mips();
    switch (source.filter) {
    case ptex_filter::nearest: texture.set_filter(texture_filter::nearest); break;
    case ptex_filter::linear: texture.set_filter(texture_filter::linear); break;
    case ptex_filter::linear_mipmap_linear:
-      texture.generate_mipmaps();
+      if (source.mipmaps.empty()) texture.generate_mipmaps();
+      texture.set_filter(texture_filter::linear_mipmap_linear);
+      break;
+   }
+   texture.set_wrap(source.wrap == ptex_wrap::repeat ? texture_wrap::repeat : texture_wrap::clamp_to_edge);
+   return texture;
+}
+texture_2d texture_2d::from_ptex(gl_api& gl, std::span<const std::byte> bytes) {
+   const auto source = ptex::load(bytes);
+   if (source.width > static_cast<std::uint32_t>(std::numeric_limits<int>::max()) ||
+       source.height > static_cast<std::uint32_t>(std::numeric_limits<int>::max())) {
+      throw std::runtime_error("PTEX dimensions exceed OpenGL limits");
+   }
+   texture_2d texture(gl, static_cast<int>(source.width), static_cast<int>(source.height),
+                      source.colour_space == ptex_colour_space::srgb ? texture_format::srgb8_alpha8 : texture_format::rgba8,
+                      source.pixels);
+   auto upload_mips = [&texture, &source] {
+      texture.bind(0);
+      auto width = source.width;
+      auto height = source.height;
+      for (std::size_t level = 0; level < source.mipmaps.size(); ++level) {
+         width = std::max(1U, width / 2U); height = std::max(1U, height / 2U);
+         glTexImage2D(GL_TEXTURE_2D, static_cast<GLint>(level + 1U), source.colour_space == ptex_colour_space::srgb ? GL_SRGB8_ALPHA8 : GL_RGBA8, static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+                      GL_RGBA, GL_UNSIGNED_BYTE, source.mipmaps[level].data());
+      }
+   };
+   upload_mips();
+   switch (source.filter) {
+   case ptex_filter::nearest: texture.set_filter(texture_filter::nearest); break;
+   case ptex_filter::linear: texture.set_filter(texture_filter::linear); break;
+   case ptex_filter::linear_mipmap_linear:
+      if (source.mipmaps.empty()) texture.generate_mipmaps();
       texture.set_filter(texture_filter::linear_mipmap_linear);
       break;
    }

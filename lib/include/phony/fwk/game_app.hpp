@@ -38,6 +38,7 @@ class game {
    [[nodiscard]] const game_config& config() const noexcept;
    [[nodiscard]] SDL_Window* window() const noexcept;
    [[nodiscard]] gl_api& gl() noexcept;
+   void capture_screenshot(const std::filesystem::path& path) const;
  private:
    class runtime;
    game_config config_;

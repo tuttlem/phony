@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,7 @@ struct pmesh {
    std::vector<std::string> animations;
    void save(const std::filesystem::path& path) const;
    [[nodiscard]] static pmesh load(const std::filesystem::path& path);
+   [[nodiscard]] static pmesh load(std::span<const std::byte> bytes);
    [[nodiscard]] static pmesh from_gltf(const std::filesystem::path& path);
 };
 

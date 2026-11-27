@@ -29,8 +29,9 @@ class texture {
 /** Centralises texture management for the application */
 class texture_manager : public singleton_manager<texture_manager> {
  public:
-   /** Loads a texture from tga file into the manager */
-   bool load_tga(const std::string& key, const std::string& filename);
+   // Runtime texture loading accepts cooked PTEX only. Authoring formats are
+   // intentionally decoded by phony-tools, never by a shipped game.
+   bool load_ptex(const std::string& key, const std::string& filename);
 
    void use(const std::string& key);
 

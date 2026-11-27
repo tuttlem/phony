@@ -1,4 +1,5 @@
 #include <phony/fwk/pmesh.hpp>
+#include <phony/fwk/resources.hpp>
 #include <phony/asset_format/container.hpp>
 
 #include <stdexcept>
@@ -70,7 +71,10 @@ void pmesh::save(const std::filesystem::path& path) const {
 }
 
 pmesh pmesh::load(const std::filesystem::path& path) {
-   const auto encoded = asset_format::read_container(path);
+   return load(read_binary_file(path));
+}
+pmesh pmesh::load(std::span<const std::byte> bytes) {
+   const auto encoded = asset_format::read_container(bytes);
    asset_format::require_type(encoded, pmesh_magic, pmesh_version);
    asset_format::reader input(encoded.payload);
    pmesh result;

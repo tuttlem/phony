@@ -71,6 +71,7 @@ class texture_2d {
    texture_2d(texture_2d&& other) noexcept;
    texture_2d& operator=(texture_2d&& other) noexcept;
    [[nodiscard]] static texture_2d from_ptex(gl_api& gl, const std::filesystem::path& path);
+   [[nodiscard]] static texture_2d from_ptex(gl_api& gl, std::span<const std::byte> bytes);
    void set_filter(texture_filter filter);
    void set_wrap(texture_wrap wrap);
    void generate_mipmaps();

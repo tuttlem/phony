@@ -1,4 +1,9 @@
 #include <phony/fwk/assets.hpp>
+#include <phony/fwk/pmesh.hpp>
+#include <phony/fwk/psnd.hpp>
+#include <phony/fwk/pskel.hpp>
+#include <phony/fwk/panim.hpp>
+#include <phony/fwk/ptex.hpp>
 
 #include <phony/asset_format/container.hpp>
 
@@ -29,7 +34,8 @@ std::string canonical_asset_path(std::string_view path) {
 }
 
 bool is_valid_asset_type(asset_type value) noexcept {
-   return value == asset_type::texture || value == asset_type::mesh || value == asset_type::sound;
+   return value == asset_type::texture || value == asset_type::mesh || value == asset_type::sound ||
+          value == asset_type::skeleton || value == asset_type::animation;
 }
 
 void asset_manifest::validate() const {
@@ -52,6 +58,13 @@ void asset_archive::validate() const {
       const auto path = canonical_asset_path(entry.asset.path);
       if (path != entry.asset.path) throw std::invalid_argument("asset archive paths must be canonical");
       if (!previous.empty() && previous >= entry.asset.path) throw std::invalid_argument("asset archive paths must be unique and sorted");
+      switch (entry.asset.type) {
+      case asset_type::texture: static_cast<void>(ptex::load(entry.bytes)); break;
+      case asset_type::mesh: static_cast<void>(pmesh::load(entry.bytes)); break;
+      case asset_type::sound: static_cast<void>(psnd::load(entry.bytes)); break;
+      case asset_type::skeleton: static_cast<void>(pskel::load(entry.bytes)); break;
+      case asset_type::animation: static_cast<void>(panim::load(entry.bytes)); break;
+      }
       previous = entry.asset.path;
    }
 }

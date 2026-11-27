@@ -7,7 +7,7 @@
 
 namespace {
 
-constexpr std::string_view vertex_shader = R"(
+[[maybe_unused]] constexpr std::string_view vertex_shader = R"(
 #version 330 core
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 normal;
@@ -26,7 +26,7 @@ void main() {
 }
 )";
 
-constexpr std::string_view fragment_shader = R"(
+[[maybe_unused]] constexpr std::string_view fragment_shader = R"(
 #version 330 core
 in vec3 v_normal;
 in vec2 v_uv;
@@ -106,22 +106,24 @@ class lab_layer final : public phony::layer {
    explicit lab_layer(phony::game& application) : application_(application) {}
 
    void on_attach() override {
+      application_.assets().set_manifest(phony::asset_manifest::load(application_.assets().resolve("data.pmanifest")));
+      assets_ = std::make_unique<phony::asset_registry>(application_.assets());
+      texture_handle_ = assets_->request(phony::asset_type::texture, "brick3.ptex");
+      mesh_handle_ = assets_->request(phony::asset_type::mesh, "triangle.pmesh");
+      sound_handle_ = assets_->request(phony::asset_type::sound, "silence.psnd");
+      assets_->load(mesh_handle_);
+      assets_->load(sound_handle_);
+      const auto cooked_mesh = phony::pmesh::load(assets_->bytes(mesh_handle_));
+      cooked_mesh_ = std::make_unique<phony::indexed_mesh>(application_.gl(), cooked_mesh.vertices, cooked_mesh.indices);
+      cooked_sound_ = std::make_unique<phony::sound>(phony::sound::from_psnd(assets_->bytes(sound_handle_)));
+      texture_cache_ = std::make_unique<phony::gpu_asset_cache>(*assets_);
+      texture_cache_->queue_upload(texture_handle_);
+      watcher_ = std::make_unique<phony::asset_watcher>(application_.assets().root());
+      watcher_->watch("brick3.ptex");
       renderer_ = std::make_unique<phony::renderer>(application_.gl());
-      program_ = std::make_unique<phony::shader_program>(application_.gl(), vertex_shader, phony::stock_shaders::lit_fragment);
+      shader_ = std::make_unique<phony::shader_asset>(application_.gl(), application_.assets().resolve("lit.vert"), application_.assets().resolve("lit.frag"));
       frame_data_ = std::make_unique<phony::uniform_buffer>(application_.gl(), sizeof(glm::mat4));
-      material_ = std::make_unique<phony::material>(*program_);
-      material_->set_block("frame_data", *frame_data_, 0);
-      material_->set("u_directional_direction", glm::vec3(0.3F, 0.6F, 1.0F));
-      material_->set("u_directional_colour", glm::vec3(0.55F));
-      material_->set("u_point_position", glm::vec3(0.0F, 2.0F, -3.0F));
-      material_->set("u_point_colour", glm::vec3(0.4F, 0.25F, 0.1F));
-      material_->set("u_point_range", 8.0F);
-      material_->set("u_spot_position", glm::vec3(-2.0F, 3.0F, -2.0F));
-      material_->set("u_spot_direction", glm::normalize(glm::vec3(0.3F, -0.7F, -1.0F)));
-      material_->set("u_spot_colour", glm::vec3(0.1F, 0.25F, 0.45F));
-      material_->set("u_spot_inner_cos", 0.92F);
-      material_->set("u_spot_outer_cos", 0.75F);
-      material_->set("u_spot_range", 10.0F);
+      configure_material();
       mesh_ = std::make_unique<phony::indexed_mesh>(application_.gl(), cube_vertices, cube_indices);
       post_program_ = std::make_unique<phony::shader_program>(application_.gl(), phony::stock_shaders::blit_vertex, phony::stock_shaders::blit_fragment);
       screen_mesh_ = std::make_unique<phony::indexed_mesh>(application_.gl(), screen_vertices, screen_indices);
@@ -129,8 +131,6 @@ class lab_layer final : public phony::layer {
       sprites_ = std::make_unique<phony::sprite_batch>(application_.gl());
       font_ = std::make_unique<phony::font_atlas>(application_.gl(), application_.assets().resolve("DejaVuSans.ttf"), 24);
       title_ = font_->layout_utf8("Phony - OpenGL 3.3 core", {24.0F, 148.0F}, {1.0F, 1.0F, 1.0F, 1.0F}, 480.0F);
-      texture_ = std::make_unique<phony::texture_2d>(
-          phony::texture_2d::from_ptex(application_.gl(), application_.assets().resolve("brick3.ptex")));
       texture_sampler_ = std::make_unique<phony::sampler>(application_.gl());
       texture_sampler_->set_filter(phony::texture_filter::linear);
       texture_sampler_->set_wrap(phony::texture_wrap::repeat);
@@ -154,20 +154,27 @@ class lab_layer final : public phony::layer {
 
    void update(std::chrono::duration<double> elapsed) override {
       angle_ += static_cast<float>(elapsed.count());
+      const auto changed = watcher_->poll();
+      if (!changed.empty()) texture_cache_->reload_changed(changed);
+      if (shader_->reload_if_changed()) configure_material();
    }
 
    void render(double) override {
+      texture_cache_->process_uploads(application_.gl());
+      const auto* texture = texture_cache_->texture(texture_handle_);
+      if (texture == nullptr) return; // retain the previous frame while the worker decodes the initial/hot-reloaded asset
       renderer_->invalidate_bindings();
       target_->bind();
       renderer_->set_viewport(target_->width(), target_->height());
       renderer_->clear({0.03F, 0.05F, 0.09F, 1.0F});
       const auto view_projection = camera_.view_projection();
       frame_data_->update(std::as_bytes(std::span{&view_projection, std::size_t{1}}));
-      material_->set_texture("u_texture", texture_->name(), 0, texture_sampler_.get());
+      material_->set_texture("u_texture", texture->name(), 0, texture_sampler_.get());
       material_->bind(*renderer_);
       draw_cube({0.0F, 0.0F, -5.0F}, angle_);
       draw_cube({-2.2F, 1.0F, -8.0F}, -angle_ * 0.7F);
       draw_cube({2.4F, -1.0F, -7.0F}, angle_ * 1.3F);
+      draw_cooked_mesh({0.0F, -2.0F, -4.0F}, angle_ * 0.5F);
       renderer_->validate("scene pass");
       const auto& scene_colour = target_->colour();
       application_.gl().bind_framebuffer(GL_FRAMEBUFFER, 0);
@@ -182,8 +189,8 @@ class lab_layer final : public phony::layer {
 
       renderer_->set_depth_test(false);
       sprites_->begin(glm::ortho(0.0F, static_cast<float>(target_->width()), static_cast<float>(target_->height()), 0.0F));
-      sprites_->submit({texture_->name(), {24.0F, 24.0F}, {96.0F, 96.0F}, {}, {0.0F, 0.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F, 1.0F}, 0.0F, false, false, 0});
-      sprites_->submit({texture_->name(), {132.0F, 24.0F}, {96.0F, 96.0F}, {}, {0.0F, 0.0F, 1.0F, 1.0F}, {0.56F, 0.56F, 0.8F, 0.8F}, 0.0F, false, false, 0});
+      sprites_->submit({texture->name(), {24.0F, 24.0F}, {96.0F, 96.0F}, {}, {0.0F, 0.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F, 1.0F}, 0.0F, false, false, 0});
+      sprites_->submit({texture->name(), {132.0F, 24.0F}, {96.0F, 96.0F}, {}, {0.0F, 0.0F, 1.0F, 1.0F}, {0.56F, 0.56F, 0.8F, 0.8F}, 0.0F, false, false, 0});
       title_.submit(*sprites_);
       const auto sprite_result = sprites_->flush(*renderer_, *sprite_program_);
       for (std::size_t draw = 0; draw < sprite_result.draw_calls; ++draw) application_.metrics().add_draw_call(sprite_result.triangles / sprite_result.draw_calls);
@@ -210,17 +217,34 @@ class lab_layer final : public phony::layer {
       glm::mat4 model(1.0F);
       model = glm::translate(model, position);
       model = glm::rotate(model, rotation, glm::normalize(glm::vec3(1.0F, 1.0F, 1.0F)));
-      program_->set_mat4("u_model", model);
-      renderer_->draw(*program_, *mesh_);
+      shader_->program().set_mat4("u_model", model);
+      renderer_->draw(shader_->program(), *mesh_);
       application_.metrics().add_draw_call(mesh_->triangle_count());
    }
 
+   void draw_cooked_mesh(const glm::vec3& position, float rotation) {
+      glm::mat4 model(1.0F);
+      model = glm::translate(model, position);
+      model = glm::rotate(model, rotation, glm::vec3(0.0F, 1.0F, 0.0F));
+      shader_->program().set_mat4("u_model", model);
+      renderer_->draw(shader_->program(), *cooked_mesh_);
+      application_.metrics().add_draw_call(cooked_mesh_->triangle_count());
+   }
+
    phony::game& application_;
+   std::unique_ptr<phony::asset_registry> assets_;
+   std::unique_ptr<phony::gpu_asset_cache> texture_cache_;
+   std::unique_ptr<phony::asset_watcher> watcher_;
+   phony::asset_handle texture_handle_;
+   phony::asset_handle mesh_handle_;
+   phony::asset_handle sound_handle_;
    std::unique_ptr<phony::renderer> renderer_;
-   std::unique_ptr<phony::shader_program> program_;
+   std::unique_ptr<phony::shader_asset> shader_;
    std::unique_ptr<phony::uniform_buffer> frame_data_;
    std::unique_ptr<phony::material> material_;
    std::unique_ptr<phony::indexed_mesh> mesh_;
+   std::unique_ptr<phony::indexed_mesh> cooked_mesh_;
+   std::unique_ptr<phony::sound> cooked_sound_;
    std::unique_ptr<phony::shader_program> post_program_;
    std::unique_ptr<phony::indexed_mesh> screen_mesh_;
    std::unique_ptr<phony::shader_program> sprite_program_;
@@ -229,9 +253,24 @@ class lab_layer final : public phony::layer {
    phony::text_mesh title_;
    std::unique_ptr<phony::render_target> target_;
    std::unique_ptr<phony::sampler> texture_sampler_;
-   std::unique_ptr<phony::texture_2d> texture_;
    phony::camera_3d camera_;
    float angle_{};
+
+   void configure_material() {
+      material_ = std::make_unique<phony::material>(shader_->program());
+      material_->set_block("frame_data", *frame_data_, 0);
+      material_->set("u_directional_direction", glm::vec3(0.3F, 0.6F, 1.0F));
+      material_->set("u_directional_colour", glm::vec3(0.55F));
+      material_->set("u_point_position", glm::vec3(0.0F, 2.0F, -3.0F));
+      material_->set("u_point_colour", glm::vec3(0.4F, 0.25F, 0.1F));
+      material_->set("u_point_range", 8.0F);
+      material_->set("u_spot_position", glm::vec3(-2.0F, 3.0F, -2.0F));
+      material_->set("u_spot_direction", glm::normalize(glm::vec3(0.3F, -0.7F, -1.0F)));
+      material_->set("u_spot_colour", glm::vec3(0.1F, 0.25F, 0.45F));
+      material_->set("u_spot_inner_cos", 0.92F);
+      material_->set("u_spot_outer_cos", 0.75F);
+      material_->set("u_spot_range", 10.0F);
+   }
 };
 
 } // namespace

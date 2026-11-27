@@ -10,7 +10,7 @@
 
 namespace phony {
 
-enum class asset_type : std::uint8_t { texture = 1, mesh = 2, sound = 3 };
+enum class asset_type : std::uint8_t { texture = 1, mesh = 2, sound = 3, skeleton = 4, animation = 5 };
 
 struct asset_manifest_entry {
    std::string path;

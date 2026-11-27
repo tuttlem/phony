@@ -19,8 +19,17 @@ bool shader_asset::reload_if_changed() {
    const auto vertex_time = std::filesystem::last_write_time(vertex_path_);
    const auto fragment_time = std::filesystem::last_write_time(fragment_path_);
    if (vertex_time == vertex_time_ && fragment_time == fragment_time_) return false;
-   reload();
-   return true;
+   if (vertex_time == attempted_vertex_time_ && fragment_time == attempted_fragment_time_) return false;
+   try {
+      reload();
+      return true;
+   } catch (const std::exception&) {
+      // Keep the last known-good program. Avoid retrying a broken edit every
+      // frame; a subsequent file change is a new reload attempt.
+      attempted_vertex_time_ = vertex_time;
+      attempted_fragment_time_ = fragment_time;
+      return false;
+   }
 }
 shader_program& shader_asset::program() noexcept { return *program_; }
 const shader_program& shader_asset::program() const noexcept { return *program_; }

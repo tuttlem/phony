@@ -29,11 +29,28 @@ ordered fields. Counted collections are capped and validated against the bytes
 remaining before allocation. This replaces the previous ABI-dependent stream
 of raw structs.
 
+`PSKEL` (`PSKL`, version 1) stores a bounded ordered list of named joints and
+their parent indices. `PANIM` (`PANM`, version 1) stores bounded named clips
+with non-negative durations. Both readers use the shared container framing and
+reject malformed counts, parent links, negative durations, trailing bytes, and
+unsupported versions before exposing data to animation code.
+
 The next vertical slice is `PTEX`: tool-side TGA decoding/conversion followed
 by a runtime loader which accepts cooked texture containers only. The format
 layer will remain deliberately small; asset registry, VFS, manifest, and
 hot-reload policies build above it rather than becoming hidden properties of
 the binary reader.
+
+`PTEX` version 2 preserves its normalised RGBA8 base image plus a complete,
+explicit mip chain. Each level is size-validated from the preceding dimensions
+and a chain cannot continue below 1×1. Runtime code still accepts version 1
+containers and generates mipmaps only for those legacy assets when requested.
+The TGA cooker emits version 2 with deterministic box-filtered levels.
+
+`phony-tools atlas` composes one or more cooked TGA inputs into a padded,
+mipmapped PTEX and TexturePacker-style JSON. The emitted frame metadata is
+accepted by `sprite_atlas::from_json`, so atlas authoring stays tool-side while
+the runtime consumes native texture data and small interchange metadata.
 
 `PMAN` is the native manifest container. Version 1 is a sorted list of
 canonical relative paths and declared cooked asset types (`PTEX`, `PMESH`, or

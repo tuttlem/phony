@@ -63,6 +63,7 @@ struct container {
 void write_container(const std::filesystem::path& path, magic type, std::uint16_t version,
                      std::span<const std::byte> payload);
 [[nodiscard]] container read_container(const std::filesystem::path& path);
+[[nodiscard]] container read_container(std::span<const std::byte> bytes);
 void require_type(const container& value, magic expected_type, std::uint16_t supported_version);
 
 } // namespace phony::asset_format

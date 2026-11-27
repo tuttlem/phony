@@ -54,7 +54,6 @@ extern "C" {
 #include "util/perlin.hpp"
 #include "util/lscape.hpp"
 #include "util/prim.hpp"
-#include "util/tga.hpp"
 #include "util/luaconf.hpp"
 #include "util/rgba.hpp"
 #include "util/light.hpp"

@@ -24,6 +24,8 @@ class shader_asset {
    std::vector<std::string> defines_;
    std::filesystem::file_time_type vertex_time_{};
    std::filesystem::file_time_type fragment_time_{};
+   std::filesystem::file_time_type attempted_vertex_time_{};
+   std::filesystem::file_time_type attempted_fragment_time_{};
    std::unique_ptr<shader_program> program_;
 };
 

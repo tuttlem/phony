@@ -35,8 +35,8 @@ ptex import_tga(const std::filesystem::path& path) {
    const auto bits_per_pixel = std::to_integer<std::uint8_t>(header[16]);
    const auto descriptor = std::to_integer<std::uint8_t>(header[17]);
    if (colour_map_type != 0 || (image_type != 2 && image_type != 10) || width == 0 || height == 0 ||
-       (bits_per_pixel != 24 && bits_per_pixel != 32) || (descriptor & 0x30U) != 0U) {
-      throw std::runtime_error("TGA must be a bottom-left-origin, true-colour 24-bit or 32-bit image");
+       (bits_per_pixel != 24 && bits_per_pixel != 32) || (descriptor & 0x10U) != 0U) {
+      throw std::runtime_error("TGA must be a true-colour 24-bit or 32-bit image without right-to-left pixels");
    }
    input.ignore(id_length);
    if (!input) throw std::runtime_error("TGA image ID is truncated");
@@ -48,27 +48,33 @@ ptex import_tga(const std::filesystem::path& path) {
    result.width = width;
    result.height = height;
    result.colour_space = ptex_colour_space::srgb;
-   result.filter = ptex_filter::linear;
+   result.filter = ptex_filter::linear_mipmap_linear;
    result.wrap = ptex_wrap::repeat;
    result.pixels.resize(total_pixels * 4U);
 
    const auto source_bytes = static_cast<std::size_t>(bits_per_pixel / 8U);
+   const bool top_origin = (descriptor & 0x20U) != 0U;
    std::size_t pixel_index{};
-   const auto append_pixel = [&input, &result, &pixel_index, source_bytes] {
+   const auto destination_index = [width, height, top_origin](std::size_t source_index) {
+      const auto row = source_index / width;
+      const auto column = source_index % width;
+      return (top_origin ? static_cast<std::size_t>(height - 1U) - row : row) * width + column;
+   };
+   const auto append_pixel = [&input, &result, &pixel_index, source_bytes, &destination_index] {
       std::array<std::byte, 4> bgr{};
       read_exact(input, std::span(bgr.data(), source_bytes));
-      const auto destination = pixel_index * 4U;
+      const auto destination = destination_index(pixel_index) * 4U;
       result.pixels[destination] = bgr[2];
       result.pixels[destination + 1] = bgr[1];
       result.pixels[destination + 2] = bgr[0];
       result.pixels[destination + 3] = source_bytes == 4U ? bgr[3] : std::byte{0xFF};
       ++pixel_index;
    };
-   const auto append_repeated_pixel = [&input, &result, &pixel_index, source_bytes](std::size_t count) {
+   const auto append_repeated_pixel = [&input, &result, &pixel_index, source_bytes, &destination_index](std::size_t count) {
       std::array<std::byte, 4> bgr{};
       read_exact(input, std::span(bgr.data(), source_bytes));
       for (std::size_t index = 0; index < count; ++index) {
-         const auto destination = pixel_index++ * 4U;
+         const auto destination = destination_index(pixel_index++) * 4U;
          result.pixels[destination] = bgr[2];
          result.pixels[destination + 1] = bgr[1];
          result.pixels[destination + 2] = bgr[0];
@@ -88,6 +94,7 @@ ptex import_tga(const std::filesystem::path& path) {
       if ((std::to_integer<std::uint8_t>(packet) & 0x80U) != 0U) append_repeated_pixel(count);
       else for (std::size_t index = 0; index < count; ++index) append_pixel();
    }
+   result.generate_mipmaps();
    return result;
 }
 

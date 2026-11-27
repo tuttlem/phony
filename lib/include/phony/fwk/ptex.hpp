@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <vector>
 
 namespace phony {
@@ -20,9 +21,13 @@ struct ptex {
    ptex_filter filter{ptex_filter::linear};
    ptex_wrap wrap{ptex_wrap::repeat};
    std::vector<std::byte> pixels;
+   // Additional levels, largest to smallest. `pixels` is always mip level 0.
+   std::vector<std::vector<std::byte>> mipmaps;
 
+   void generate_mipmaps();
    void save(const std::filesystem::path& path) const;
    [[nodiscard]] static ptex load(const std::filesystem::path& path);
+   [[nodiscard]] static ptex load(std::span<const std::byte> bytes);
 };
 
 } // namespace phony

@@ -1,5 +1,6 @@
 #include <phony/fwk/game_app.hpp>
 #include <phony/fwk/log.hpp>
+#include <phony/fwk/screenshot.hpp>
 
 #include <SDL_mixer.h>
 #include <SDL_ttf.h>
@@ -150,6 +151,11 @@ const diagnostics& game::metrics() const noexcept { return diagnostics_; }
 const game_config& game::config() const noexcept { return config_; }
 SDL_Window* game::window() const noexcept { return runtime_->window(); }
 gl_api& game::gl() noexcept { return runtime_->api(); }
+void game::capture_screenshot(const std::filesystem::path& path) const {
+   int width{}, height{};
+   SDL_GL_GetDrawableSize(runtime_->window(), &width, &height);
+   capture_framebuffer_tga(path, width, height);
+}
 
 int run_application(const game_config& config, const std::function<void(game&)>& initialise) noexcept {
    try {

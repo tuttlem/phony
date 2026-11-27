@@ -4,6 +4,7 @@
 
 #include <span>
 #include <string>
+#include <future>
 #include <unordered_map>
 
 namespace phony {
@@ -25,6 +26,10 @@ class asset_registry {
    [[nodiscard]] asset_handle request(asset_type type, std::string_view path);
    [[nodiscard]] asset_handle placeholder(asset_type type) const noexcept;
    void load(asset_handle handle);
+   // Starts filesystem/VFS read and native-container validation off-thread.
+   // Call poll_loads from the owner thread to commit completed results.
+   void load_async(asset_handle handle);
+   void poll_loads();
    void unload(asset_handle handle);
    void reload_changed(std::span<const std::string> paths);
    [[nodiscard]] asset_load_state state(asset_handle handle) const;
@@ -33,17 +38,22 @@ class asset_registry {
    [[nodiscard]] asset_memory_stats memory() const noexcept;
    void set_cpu_budget(std::size_t bytes);
  private:
+   struct load_result {
+      std::vector<std::byte> bytes;
+      std::string failure;
+   };
    struct record {
       std::string path;
       asset_type type{};
       asset_load_state state{asset_load_state::unloaded};
       std::vector<std::byte> bytes;
       std::string failure;
+      std::future<load_result> pending;
    };
    [[nodiscard]] record& get(asset_handle handle);
    [[nodiscard]] const record& get(asset_handle handle) const;
    asset_store& store_;
-   std::vector<record> records_{{}};
+   std::vector<record> records_;
    std::unordered_map<std::string, std::uint32_t> lookup_;
    std::size_t cpu_bytes_{};
    std::size_t cpu_budget_{};

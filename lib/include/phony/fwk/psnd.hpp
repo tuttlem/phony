@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <span>
 #include <vector>
 
 namespace phony {
@@ -13,6 +14,7 @@ struct psnd {
 
    void save(const std::filesystem::path& path) const;
    [[nodiscard]] static psnd load(const std::filesystem::path& path);
+   [[nodiscard]] static psnd load(std::span<const std::byte> bytes);
    [[nodiscard]] static psnd from_wav(const std::filesystem::path& path);
    void validate() const;
 };

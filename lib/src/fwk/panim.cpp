@@ -1,0 +1,5 @@
+#include <phony/fwk/panim.hpp>
+#include <phony/fwk/resources.hpp>
+#include <phony/asset_format/container.hpp>
+#include <stdexcept>
+namespace phony { void panim::save(const std::filesystem::path&p) const {asset_format::writer w;w.write_u32(static_cast<std::uint32_t>(clips.size()));for(const auto& c:clips){if(c.duration<0)throw std::invalid_argument("negative PANIM duration");w.write_string(c.name);w.write_f32(c.duration);}asset_format::write_container(p,asset_format::make_magic('P','A','N','M'),1,w.bytes());} panim panim::load(std::span<const std::byte>b){auto c=asset_format::read_container(b);asset_format::require_type(c,asset_format::make_magic('P','A','N','M'),1);asset_format::reader r(c.payload);auto n=r.read_u32();if(n>r.remaining()/8U)throw std::runtime_error("invalid PANIM clip count");panim x;for(std::uint32_t i=0;i<n;++i){auto name=r.read_string();auto duration=r.read_f32();if(duration<0)throw std::runtime_error("invalid PANIM duration");x.clips.push_back({std::move(name),duration});}r.require_finished();return x;} panim panim::load(const std::filesystem::path&p){return load(read_binary_file(p));} }

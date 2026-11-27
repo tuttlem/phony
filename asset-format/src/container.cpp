@@ -76,8 +76,9 @@ std::span<const std::byte> reader::take(std::size_t count) {
 std::uint8_t reader::read_u8() { return std::to_integer<std::uint8_t>(take(1).front()); }
 std::uint16_t reader::read_u16() {
    const auto bytes = take(2);
-   return static_cast<std::uint16_t>(std::to_integer<std::uint8_t>(bytes[0])) |
-          static_cast<std::uint16_t>(std::to_integer<std::uint8_t>(bytes[1])) << 8U;
+   const auto low = static_cast<std::uint16_t>(std::to_integer<std::uint8_t>(bytes[0]));
+   const auto high = static_cast<std::uint16_t>(std::to_integer<std::uint8_t>(bytes[1]));
+   return static_cast<std::uint16_t>(low | static_cast<std::uint16_t>(high << 8U));
 }
 std::uint32_t reader::read_u32() {
    const auto bytes = take(4);
@@ -121,6 +122,10 @@ void write_container(const std::filesystem::path& path, magic type, std::uint16_
 
 container read_container(const std::filesystem::path& path) {
    const auto bytes = read_file(path);
+   return read_container(bytes);
+}
+
+container read_container(std::span<const std::byte> bytes) {
    if (bytes.size() < container_header_size) malformed("header is truncated");
    reader decoded(bytes);
    container result;

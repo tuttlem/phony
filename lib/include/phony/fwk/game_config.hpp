@@ -27,7 +27,7 @@ struct game_config {
    unsigned int max_fps{}; // zero means unlimited
    std::filesystem::path asset_root{"."};
    audio_config audio{};
-   std::chrono::duration<double> fixed_step{std::chrono::seconds(1) / 60};
+   std::chrono::duration<double> fixed_step{1.0 / 60.0};
    std::size_t maximum_catch_up_steps{8};
    std::uint64_t random_seed{};
 };

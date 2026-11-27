@@ -313,6 +313,14 @@ class layer final : public phony::layer {
 };
 
 void test_phase_one_primitives() {
+   phony::game_config config;
+   expect(config.fixed_step > phony::frame_clock::duration::zero(),
+          "default game configuration supplies a positive fixed time step");
+
+   phony::frame_clock default_clock;
+   expect(default_clock.fixed_step() > phony::frame_clock::duration::zero(),
+          "default frame clock supplies a positive fixed time step");
+
    phony::frame_clock clock(std::chrono::milliseconds(10), std::chrono::milliseconds(100), 2);
    const auto tick = clock.advance(std::chrono::milliseconds(35));
    expect(tick.fixed_steps == 2, "frame clock limits catch-up work");

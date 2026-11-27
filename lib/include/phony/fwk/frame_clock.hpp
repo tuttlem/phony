@@ -17,7 +17,7 @@ class frame_clock {
       double fps{};
    };
 
-   explicit frame_clock(duration fixed_step = std::chrono::seconds(1) / 60,
+   explicit frame_clock(duration fixed_step = duration{1.0 / 60.0},
                        duration maximum_elapsed = std::chrono::milliseconds(250),
                        std::size_t maximum_catch_up_steps = 8);
 

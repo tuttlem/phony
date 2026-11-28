@@ -2,6 +2,7 @@
 
 #include <SDL_ttf.h>
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -150,4 +151,37 @@ void font_atlas::append_utf8(sprite_batch& batch, std::string_view text, glm::ve
 }
 GLuint font_atlas::texture() const noexcept { return texture_.get(); }
 int font_atlas::line_height() const noexcept { return TTF_FontLineSkip(font_.get()); }
+
+cooked_font_atlas::cooked_font_atlas(gl_api& gl, const std::filesystem::path& path)
+    : source_(pfont::load(path)), texture_(gl, static_cast<int>(source_.atlas.width), static_cast<int>(source_.atlas.height), texture_format::rgba8, source_.atlas.pixels) {
+   texture_.set_filter(texture_filter::linear); texture_.set_wrap(texture_wrap::clamp_to_edge);
+}
+const pfont_glyph* cooked_font_atlas::glyph(unsigned char codepoint) const noexcept {
+   const auto found = std::lower_bound(source_.glyphs.begin(), source_.glyphs.end(), static_cast<std::uint32_t>(codepoint),
+                                       [](const pfont_glyph& value, std::uint32_t point) { return value.codepoint < point; });
+   return found != source_.glyphs.end() && found->codepoint == codepoint ? &*found : nullptr;
+}
+glm::vec2 cooked_font_atlas::measure_ascii(std::string_view text) const {
+   float width{}; for(const auto ch:text)if(const auto* value=glyph(static_cast<unsigned char>(ch)))width+=static_cast<float>(value->advance); return {width,static_cast<float>(source_.line_height)};
+}
+text_mesh cooked_font_atlas::layout_ascii(std::string_view text, glm::vec2 position, glm::vec4 colour) const {
+   text_mesh result;
+   float pen = position.x;
+   const float atlas_width = static_cast<float>(source_.atlas.width);
+   const float atlas_height = static_cast<float>(source_.atlas.height);
+   for (const auto ch : text) {
+      const auto* value = glyph(static_cast<unsigned char>(ch));
+      if (value == nullptr) continue;
+      if (value->width != 0 && value->height != 0) {
+         const glm::vec4 uv{static_cast<float>(value->x) / atlas_width, static_cast<float>(value->y) / atlas_height,
+                            static_cast<float>(value->x + value->width) / atlas_width, static_cast<float>(value->y + value->height) / atlas_height};
+         result.sprites_.push_back({texture_.name(),
+                                    {pen + static_cast<float>(value->min_x), position.y + static_cast<float>(source_.ascent - value->max_y)},
+                                    {static_cast<float>(value->width), static_cast<float>(value->height)}, {}, uv, colour, 0.0F, false, false, 1});
+      }
+      pen += static_cast<float>(value->advance);
+   }
+   return result;
+}
+int cooked_font_atlas::line_height() const noexcept { return source_.line_height; }
 } // namespace phony

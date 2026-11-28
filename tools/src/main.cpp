@@ -133,7 +133,7 @@ int main(int argc, char** argv) {
                    "  phony-tools cook <input.gltf|input.glb> <output.pmesh>\n"
                    "  phony-tools cook-tga <input.tga> <output.ptex>\n"
                    "  phony-tools atlas <output.ptex> <output.json> <input.tga> [input.tga ...]\n"
-                   "  phony-tools font-atlas <font.ttf> <point-size> <output.ptex> <output.json>\n"
+                   "  phony-tools font-atlas <font.ttf> <point-size> <output.pfont>\n"
                    "  phony-tools cook-wav <input.wav> <output.psnd>\n"
                    "  phony-tools manifest <output.pmanifest> <asset> [asset ...]\n"
                    "  phony-tools package <output.parchive> <asset> [asset ...]\n"
@@ -170,10 +170,10 @@ int main(int argc, char** argv) {
          phony::tools::bake_atlas(argv[2], argv[3], inputs);
          std::cout << "baked atlas with " << inputs.size() << " sprites\n";
       } else if (command == "font-atlas") {
-         if (argc != 6) throw std::invalid_argument("font-atlas requires font, point size, PTEX output, and JSON output");
+         if (argc != 5) throw std::invalid_argument("font-atlas requires font, point size, and PFNT output");
          const auto size = std::stoi(argv[3]);
-         phony::tools::bake_ascii_font(argv[2], size, argv[4], argv[5]);
-         std::cout << "baked ASCII font atlas\n";
+         phony::tools::bake_ascii_font(argv[2], size, argv[4]);
+         std::cout << "baked ASCII PFNT font atlas\n";
       } else if (command == "demo-assets") {
          if (argc != 4) throw std::invalid_argument("demo-assets requires PMESH and PSND output paths");
          phony::pmesh mesh;

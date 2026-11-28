@@ -82,7 +82,10 @@ sprite_batch_result sprite_batch::flush(renderer& renderer, shader_program& prog
    gl_.buffer_data(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(indices.size() * sizeof(std::uint32_t)), indices.data(), GL_DYNAMIC_DRAW);
    program.set_mat4("u_projection", projection_);
    program.set_int("u_texture", 0);
-   renderer.set_blend(true, true);
+   // Sprite textures (including SDL_ttf glyph atlases) use straight alpha.
+   // Premultiplied blending leaks the atlas's white RGB through zero-alpha
+   // glyph padding, which presents as opaque rectangular text backgrounds.
+   renderer.set_blend(true, false);
    if (clipped_) renderer.set_scissor(true, clip_x_, clip_y_, clip_width_, clip_height_);
    std::size_t first_sprite = 0;
    while (first_sprite < sprites_.size()) {

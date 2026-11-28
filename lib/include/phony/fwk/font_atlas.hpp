@@ -10,7 +10,9 @@
 #include <glm/vec4.hpp>
 
 #include <phony/fwk/resources.hpp>
+#include <phony/fwk/gpu_resources.hpp>
 #include <phony/fwk/sprite_batch.hpp>
+#include <phony/fwk/pfont.hpp>
 
 #include <SDL_ttf.h>
 
@@ -27,7 +29,21 @@ class text_mesh {
    [[nodiscard]] std::size_t glyph_count() const noexcept;
  private:
    friend class font_atlas;
+   friend class cooked_font_atlas;
    std::vector<sprite> sprites_;
+};
+
+// Runtime-only cooked counterpart to font_atlas. It loads PFNT, never opens a
+// TTF, and exposes bounds so games do not need hand-tuned text offsets.
+class cooked_font_atlas {
+ public:
+   cooked_font_atlas(gl_api& gl, const std::filesystem::path& path);
+   [[nodiscard]] text_mesh layout_ascii(std::string_view text, glm::vec2 position, glm::vec4 colour) const;
+   [[nodiscard]] glm::vec2 measure_ascii(std::string_view text) const;
+   [[nodiscard]] int line_height() const noexcept;
+ private:
+   [[nodiscard]] const pfont_glyph* glyph(unsigned char codepoint) const noexcept;
+   pfont source_; texture_2d texture_;
 };
 
 // SDL_ttf-backed UTF-8 glyph cache packed into one RGBA atlas texture.

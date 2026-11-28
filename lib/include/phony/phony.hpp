@@ -50,6 +50,7 @@
 #include "fwk/psnd.hpp"
 #include "fwk/pskel.hpp"
 #include "fwk/panim.hpp"
+#include "fwk/pfont.hpp"
 #include "fwk/debug_draw.hpp"
 
 #endif // PHONY_PHONY_HPP

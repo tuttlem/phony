@@ -2,6 +2,19 @@ cmake_minimum_required(VERSION 3.25)
 
 project(phony VERSION 0.1.0 LANGUAGES C CXX)
 
+find_program(PHONY_CLANG_FORMAT clang-format)
+if(PHONY_CLANG_FORMAT)
+    file(GLOB_RECURSE PHONY_FORMAT_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/lib/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/lib/*.hpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/tools/*.hpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/lab/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/examples/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp")
+    add_custom_target(format
+        COMMAND ${PHONY_CLANG_FORMAT} -i ${PHONY_FORMAT_SOURCES}
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        COMMENT "Formatting Phony C++ sources")
+endif()
+
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 13)
     message(FATAL_ERROR "Phony requires GCC 13 or newer")
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 16)
@@ -94,6 +107,7 @@ target_sources(phony
         lib/src/assets/psnd.cpp
         lib/src/assets/pskel.cpp
         lib/src/assets/panim.cpp
+        lib/src/assets/pfont.cpp
         lib/src/legacy/gstatea.cpp
         lib/src/legacy/scene.cpp
         lib/src/legacy/smgr.cpp

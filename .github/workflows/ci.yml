@@ -10,6 +10,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Cache CMake build
+        uses: actions/cache@v4
+        with:
+          path: out/build
+          key: linux-cmake-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'vcpkg.json') }}
       - name: Install dependencies
         run: >
           sudo apt-get update && sudo apt-get install -y
@@ -21,6 +26,13 @@ jobs:
         run: cmake --build --preset debug --parallel 2
       - name: Test
         run: ctest --preset debug
+      - name: Retain test artefacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-test-results
+          path: out/build/debug/Testing
+          if-no-files-found: ignore
       - name: Sanitizer configure
         run: cmake --preset asan
       - name: Sanitizer build and test
@@ -30,6 +42,11 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Cache Homebrew downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/Homebrew
+          key: macos-brew-${{ hashFiles('vcpkg.json') }}
       - name: Install dependencies
         run: brew install sdl2 sdl2_mixer sdl2_ttf lua glm
       - name: Configure
@@ -48,6 +65,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: lukka/run-vcpkg@v11
+      - name: Cache CMake build
+        uses: actions/cache@v4
+        with:
+          path: build
+          key: windows-cmake-${{ hashFiles('CMakeLists.txt', 'vcpkg.json') }}
       - name: Configure
         shell: pwsh
         run: >

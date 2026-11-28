@@ -131,7 +131,7 @@ class lab_layer final : public phony::layer {
       sprite_program_ = std::make_unique<phony::shader_program>(application_.gl(), phony::stock_shaders::sprite_vertex, phony::stock_shaders::sprite_fragment);
       sprites_ = std::make_unique<phony::sprite_batch>(application_.gl());
       font_ = std::make_unique<phony::font_atlas>(application_.gl(), application_.assets().resolve("DejaVuSans.ttf"), 24);
-      title_ = font_->layout_utf8("Phase 6: procedural cube + bloom-style presentation", {24.0F, 148.0F}, {1.0F, 1.0F, 1.0F, 1.0F}, 760.0F);
+      title_ = font_->layout_utf8("Phony Lab | renderer • assets • input • audio • UI • states • particles • procedural • 3D • effects", {24.0F, 148.0F}, {1.0F, 1.0F, 1.0F, 1.0F}, 900.0F);
       texture_sampler_ = std::make_unique<phony::sampler>(application_.gl());
       texture_sampler_->set_filter(phony::texture_filter::linear);
       texture_sampler_->set_wrap(phony::texture_wrap::repeat);
@@ -224,6 +224,8 @@ class lab_layer final : public phony::layer {
       sprites_->submit({texture->name(), {24.0F, 24.0F}, {96.0F, 96.0F}, {}, {0.0F, 0.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F, 1.0F}, 0.0F, false, false, 0});
       sprites_->submit({texture->name(), {132.0F, 24.0F}, {96.0F, 96.0F}, {}, {0.0F, 0.0F, 1.0F, 1.0F}, {0.56F, 0.56F, 0.8F, 0.8F}, 0.0F, false, false, 0});
       title_.submit(*sprites_);
+      metrics_text_ = font_->layout_utf8(overlay_.format(application_.metrics().frame()), {24.0F, 188.0F}, {0.65F, 0.92F, 0.82F, 1.0F}, 600.0F);
+      metrics_text_.submit(*sprites_);
       const auto sprite_result = sprites_->flush(*renderer_, *sprite_program_);
       for (std::size_t draw = 0; draw < sprite_result.draw_calls; ++draw) application_.metrics().add_draw_call(sprite_result.triangles / sprite_result.draw_calls);
       for (std::size_t flush = 0; flush < sprite_result.flushes; ++flush) application_.metrics().add_batch_flush();
@@ -283,6 +285,8 @@ class lab_layer final : public phony::layer {
    std::unique_ptr<phony::sprite_batch> sprites_;
    std::unique_ptr<phony::font_atlas> font_;
    phony::text_mesh title_;
+   phony::text_mesh metrics_text_;
+   phony::debug_overlay overlay_;
    std::unique_ptr<phony::render_target> target_;
    std::unique_ptr<phony::sampler> texture_sampler_;
    std::unique_ptr<phony::texture_2d> procedural_texture_;

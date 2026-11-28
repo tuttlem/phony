@@ -6,7 +6,10 @@ roadmap evolves it into a modern, tested 2D and lightweight-3D toolkit.
 
 ## Repository layout
 
-- `lib/` — reusable runtime library and public headers.
+- `lib/` — reusable runtime library and public headers. Runtime sources are
+  grouped into `app/`, `assets/`, `graphics/`, `scene/`, `ui/`, and `legacy/`.
+  New public headers use matching `phony/{app,assets,audio,core,graphics,scene,procedural}`
+  groups; `phony/fwk/*` remains as compatibility forwarding headers.
 - `lab/` — interactive diagnostic showcase; its rotating-cube scene exercises
   the current `game`/`layer` runtime path.
 - `tools/` — future asset converters, validators, packers, and inspectors.

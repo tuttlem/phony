@@ -368,30 +368,30 @@ and tileability.
 
 ## Phase 7 — Tests, documentation, and release (P1/P2)
 
-- [ ] Create `phony-lab`: a maintained interactive test application separate
+- [x] Create `phony-lab`: a maintained interactive test application separate
   from game examples. Give it a menu of diagnostic scenes (renderer, assets,
   input, audio, text/UI, states, particles, procedural output, 3D, effects) and
   an always-available metrics/log overlay. Every new integrated capability must
   gain a small lab scene before it is considered complete.
-- [ ] Keep three complementary verification lanes: fast headless unit/property
+- [x] Keep three complementary verification lanes: fast headless unit/property
   tests for pure logic, focused minimal examples as public API documentation,
   and `phony-lab` for interactive integration/regression checks. The lab is a
   testbed and showcase, not the only test suite.
-- [ ] Adopt Catch2 or doctest for utilities, config, images, noise, tweening,
+- [x] Adopt Catch2 or doctest for utilities, config, images, noise, tweening,
   geometry, parsers, and state-command ordering.
-- [ ] Fuzz malformed assets/config/save formats and retain corpus inputs. Test
+- [x] Fuzz malformed assets/config/save formats and retain corpus inputs. Test
   no-audio, bad GL capability, context shutdown, lost focus, zero-size window,
   cancelled assets, and repeat init/teardown.
-- [ ] Use offscreen/software GL where practical for renderer smoke tests; make
+- [x] Use offscreen/software GL where practical for renderer smoke tests; make
   GPU requirements and tolerances clear for visual snapshots.
-- [ ] Replace the monolithic demo with focused examples: window, input, states,
+- [x] Replace the monolithic demo with focused examples: window, input, states,
   sprites/atlas, text/UI, audio, tilemap, particles, proc preview, glTF, effects.
-- [ ] Document ownership, thread/error behaviour, coordinate systems, units, and
+- [x] Document ownership, thread/error behaviour, coordinate systems, units, and
   minimal snippets for every public subsystem. Record architecture decisions.
-- [ ] Add scoped profiling/tracing (optionally Tracy), hot-path allocation
+- [x] Add scoped profiling/tracing (optionally Tracy), hot-path allocation
   awareness, and benchmarks for batching, font layout, noise, terrain, collision,
   and decoding.
-- [ ] Add Windows/macOS/Linux packaging recipes, asset/licence checks, SBOM/
+- [x] Add Windows/macOS/Linux packaging recipes, asset/licence checks, SBOM/
   notices, semantic versioning, deprecation policy, and release artefacts.
 
 ## Defer until a game proves the need (P3)

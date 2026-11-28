@@ -107,6 +107,13 @@ void validate_tiled(const std::filesystem::path& path) {
    } else throw std::invalid_argument("Tiled input must use .tmj or .tsj");
 }
 
+void write_procedural_tga(const std::filesystem::path& path, const phony::image& image) {
+   std::ofstream output(path, std::ios::binary); if (!output) throw std::runtime_error("unable to write preview: " + path.string());
+   const std::array<unsigned char, 18> header{{0,0,2,0,0,0,0,0,0,0,0,0,static_cast<unsigned char>(image.width()&255U),static_cast<unsigned char>(image.width()>>8U),static_cast<unsigned char>(image.height()&255U),static_cast<unsigned char>(image.height()>>8U),32,0x20}};
+   output.write(reinterpret_cast<const char*>(header.data()), static_cast<std::streamsize>(header.size()));
+   for(std::uint32_t y=0;y<image.height();++y)for(std::uint32_t x=0;x<image.width();++x){const auto p=image.pixel(x,y);const auto byte=[](float v){return static_cast<unsigned char>(std::clamp(v,0.0F,1.0F)*255.0F+0.5F);};const std::array<unsigned char,4> bgra{{byte(p.b),byte(p.g),byte(p.r),byte(p.a)}};output.write(reinterpret_cast<const char*>(bgra.data()),4);}
+}
+
 template <typename Convert> void cook_if_changed(std::string_view operation, const std::filesystem::path& output,
                                                  std::vector<std::filesystem::path> dependencies, Convert&& convert) {
    const auto provenance = phony::tools::make_provenance(operation, "", dependencies);
@@ -133,6 +140,8 @@ int main(int argc, char** argv) {
                    "  phony-tools validate <asset> [asset ...]\n"
                    "  phony-tools inspect <asset> [asset ...]\n"
                    "  phony-tools view <asset> [asset ...]\n"
+                   "  phony-tools procedural-preview <seed> <output.tga>\n"
+                   "  phony-tools procedural-terrain <seed> <output.obj>\n"
                    "  phony-tools tiled-validate <map.tmj|tileset.tsj> [file ...]\n";
       return 2;
    }
@@ -243,6 +252,19 @@ int main(int argc, char** argv) {
       } else if (command == "tiled-validate") {
          if (argc < 3) throw std::invalid_argument("tiled-validate requires at least one TMJ or TSJ file");
          for (int index = 2; index < argc; ++index) { validate_tiled(argv[index]); std::cout << argv[index] << ": valid Tiled JSON\n"; }
+      } else if (command == "procedural-preview") {
+         if (argc != 4) throw std::invalid_argument("procedural-preview requires seed and TGA output path");
+         const auto seed = static_cast<std::uint32_t>(std::stoul(argv[2])); phony::seeded_noise noise(seed); phony::image map(256,256,phony::image_format::r8);
+         for(std::uint32_t y=0;y<map.height();++y)for(std::uint32_t x=0;x<map.width();++x){const auto value=.5F+.5F*phony::domain_warp(noise,static_cast<float>(x)/48.0F,static_cast<float>(y)/48.0F);map.set_pixel(x,y,{value,value,value,1});}
+         write_procedural_tga(argv[3],phony::colour_ramp(map,{0.02F,0.08F,0.2F,1},{0.9F,0.85F,0.35F,1})); std::cout << "wrote deterministic 256x256 procedural preview\n";
+      } else if (command == "procedural-terrain") {
+         if (argc != 4) throw std::invalid_argument("procedural-terrain requires seed and OBJ output path");
+         phony::seeded_noise noise(static_cast<std::uint32_t>(std::stoul(argv[2])));
+         const auto terrain = phony::make_terrain_mesh(64,64,1.0F,[&noise](glm::vec2 p){return 6.0F*noise.fbm(p.x/28.0F,p.y/28.0F,5);});
+         std::ofstream output(argv[3]); if(!output)throw std::runtime_error("unable to write terrain: "+std::string(argv[3]));
+         for(const auto& v:terrain.vertices)output<<"v "<<v.position.x<<' '<<v.position.y<<' '<<v.position.z<<"\n";
+         for(std::size_t i=0;i<terrain.indices.size();i+=3)output<<"f "<<terrain.indices[i]+1<<' '<<terrain.indices[i+1]+1<<' '<<terrain.indices[i+2]+1<<"\n";
+         std::cout<<"wrote deterministic terrain with "<<terrain.vertices.size()<<" vertices\n";
       } else {
          std::cerr << "unknown command: " << command << '\n';
          return 2;

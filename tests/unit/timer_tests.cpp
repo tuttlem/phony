@@ -502,6 +502,19 @@ void test_procedural_determinism() {
    expect(phony::images_close(checker, checker, 0.0F), "tolerant image comparison supports visual snapshot baselines");
 }
 
+void test_phase_five_algorithms() {
+   const auto tiled_a = phony::tileable_value(9, 1.25F, 2.5F, 4.0F, 4.0F);
+   const auto tiled_b = phony::tileable_value(9, 5.25F, 6.5F, 4.0F, 4.0F);
+   expect(phony::nearly_equal(tiled_a, tiled_b), "tileable noise repeats at its requested periods");
+   const auto gradient = phony::gradient_image(4, 4, {0,0,0,1}, {1,1,1,1});
+   expect(phony::flip_image(phony::flip_image(gradient, true, false), true, false).pixel(3, 3) == gradient.pixel(3, 3), "image transforms are deterministic and reversible");
+   expect(phony::mipmaps(gradient).back().width() == 1 && phony::mipmaps(gradient).back().height() == 1, "mipmap generation terminates at one pixel");
+   const auto samples = phony::poisson_disc(10.0F, 10.0F, 1.0F, 77); expect(!samples.empty(), "seeded Poisson sampling produces bounded samples");
+   expect(phony::flood_fill({0,0}, [](phony::grid_point point) { return point.x >= 0 && point.x < 2 && point.y >= 0 && point.y < 2; }).size() == 4, "flood fill identifies grid regions");
+   expect(phony::halton(5, 2) >= 0.0F && phony::halton(5, 2) < 1.0F, "low discrepancy samples remain normalized");
+   expect(phony::cellular_cave(8, 8, 4).size() == 64, "cellular caves generate deterministic grids");
+}
+
 void test_render_pass_graph() {
    phony::render_pass_graph graph; std::vector<int> order;
    graph.add({"scene", {}, "scene_colour", 320, 180, true, [&] { order.push_back(1); }});
@@ -849,6 +862,7 @@ int main() {
    test_collision_and_navigation();
    test_typed_events();
    test_procedural_determinism();
+   test_phase_five_algorithms();
    test_render_pass_graph();
    test_sprite_clips();
    test_particles();

@@ -19,6 +19,7 @@
 #include "fwk/navigation.hpp"
 #include "fwk/events.hpp"
 #include "fwk/procedural.hpp"
+#include "fwk/procedural_algorithms.hpp"
 #include "fwk/render_pass.hpp"
 #include "fwk/sprite_animation.hpp"
 #include "fwk/particles.hpp"

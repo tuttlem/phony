@@ -11,6 +11,12 @@ if(BUILD_TESTING)
         COMMAND phony-tools validate ${CMAKE_SOURCE_DIR}/lab/assets/data/brick3.ptex)
     add_test(NAME phony.tools.validate_tmj
         COMMAND phony-tools tiled-validate ${CMAKE_SOURCE_DIR}/tests/fixtures/minimal.tmj)
+    set(PHONY_PROCEDURAL_PREVIEW ${CMAKE_CURRENT_BINARY_DIR}/procedural-preview.tga)
+    add_test(NAME phony.tools.procedural_preview
+        COMMAND phony-tools procedural-preview 42 ${PHONY_PROCEDURAL_PREVIEW})
+    set(PHONY_PROCEDURAL_TERRAIN ${CMAKE_CURRENT_BINARY_DIR}/procedural-terrain.obj)
+    add_test(NAME phony.tools.procedural_terrain
+        COMMAND phony-tools procedural-terrain 42 ${PHONY_PROCEDURAL_TERRAIN})
     set_tests_properties(phony.tools.cook_tga phony.tools.validate_cooked_tga phony.tools.validate_ptex PROPERTIES
         LABELS "tools;phase3")
     set_tests_properties(phony.tools.validate_cooked_tga PROPERTIES DEPENDS phony.tools.cook_tga)

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <memory>
+#include <vector>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -134,6 +135,23 @@ class lab_layer final : public phony::layer {
       texture_sampler_ = std::make_unique<phony::sampler>(application_.gl());
       texture_sampler_->set_filter(phony::texture_filter::linear);
       texture_sampler_->set_wrap(phony::texture_wrap::repeat);
+      // Phase 5 demonstration: build a deterministic CPU noise map and upload
+      // it as an ordinary runtime texture. No source image is involved.
+      phony::seeded_noise noise(42);
+      const auto generated = phony::colour_ramp(phony::noise_image(128, 128, noise, 24.0F),
+                                                {0.02F, 0.08F, 0.24F, 1.0F},
+                                                {0.95F, 0.78F, 0.20F, 1.0F});
+      std::vector<std::byte> pixels;
+      pixels.reserve(static_cast<std::size_t>(generated.width()) * generated.height() * 4U);
+      for (std::uint32_t y = 0; y < generated.height(); ++y) for (std::uint32_t x = 0; x < generated.width(); ++x) {
+         const auto value = generated.pixel(x, y);
+         const auto pack = [](float component) { return static_cast<std::byte>(static_cast<unsigned char>(std::clamp(component, 0.0F, 1.0F) * 255.0F + 0.5F)); };
+         pixels.insert(pixels.end(), {pack(value.r), pack(value.g), pack(value.b), pack(value.a)});
+      }
+      procedural_texture_ = std::make_unique<phony::texture_2d>(application_.gl(), static_cast<int>(generated.width()), static_cast<int>(generated.height()), phony::texture_format::rgba8, pixels);
+      procedural_texture_->set_filter(phony::texture_filter::linear_mipmap_linear);
+      procedural_texture_->set_wrap(phony::texture_wrap::repeat);
+      procedural_texture_->generate_mipmaps();
       renderer_->set_depth_test(true);
       renderer_->set_cull(true);
       resize();
@@ -169,9 +187,11 @@ class lab_layer final : public phony::layer {
       renderer_->clear({0.03F, 0.05F, 0.09F, 1.0F});
       const auto view_projection = camera_.view_projection();
       frame_data_->update(std::as_bytes(std::span{&view_projection, std::size_t{1}}));
-      material_->set_texture("u_texture", texture->name(), 0, texture_sampler_.get());
+      material_->set_texture("u_texture", procedural_texture_->name(), 0, texture_sampler_.get());
       material_->bind(*renderer_);
       draw_cube({0.0F, 0.0F, -5.0F}, angle_);
+      material_->set_texture("u_texture", texture->name(), 0, texture_sampler_.get());
+      material_->bind(*renderer_);
       draw_cube({-2.2F, 1.0F, -8.0F}, -angle_ * 0.7F);
       draw_cube({2.4F, -1.0F, -7.0F}, angle_ * 1.3F);
       draw_cooked_mesh({0.0F, -2.0F, -4.0F}, angle_ * 0.5F);
@@ -253,6 +273,7 @@ class lab_layer final : public phony::layer {
    phony::text_mesh title_;
    std::unique_ptr<phony::render_target> target_;
    std::unique_ptr<phony::sampler> texture_sampler_;
+   std::unique_ptr<phony::texture_2d> procedural_texture_;
    phony::camera_3d camera_;
    float angle_{};
 

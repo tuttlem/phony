@@ -330,20 +330,20 @@ the runtime hot-reloads a cooked development texture/shader.
 Keep this module pure, seeded, deterministic, renderer-independent, previewable,
 and documented for range/tileability/performance.
 
-- [ ] Implement seeded value/Perlin/Simplex-or-OpenSimplex-style/cellular noise,
+- [x] Implement seeded value/Perlin/Simplex-or-OpenSimplex-style/cellular noise,
   1D/2D/3D, fBm, turbulence, ridged/billow, domain warp, tileable variants,
   and explicit octave/lacunarity/gain normalisation.
-- [ ] Add CPU `Image` and `HeightField` buffers with pixel formats, remap/clamp/
+- [x] Add CPU `Image` and `HeightField` buffers with pixel formats, remap/clamp/
   smoothstep, blend/min/max, terraces, curves, masks, contrast, and histograms.
-- [ ] Add generators: gradients, checker/grid/stripes, Voronoi, marble, wood,
+- [x] Add generators: gradients, checker/grid/stripes, Voronoi, marble, wood,
   clouds, brick, palettes, dithering, and blue-noise-like samples.
-- [ ] Add image operations: crop/resize/flip, convolution/blur, Sobel normal,
+- [x] Add image operations: crop/resize/flip, convolution/blur, Sobel normal,
   colour ramp, alpha composition, channel packing, mipmaps, distance fields/SDF.
-- [ ] Refactor terrain into data, mesh generation, material, and renderer;
+- [x] Refactor terrain into data, mesh generation, material, and renderer;
   generate normals/UVs/chunks/bounds/LOD seams and height collision queries.
-- [ ] Add offline-first hydraulic/thermal erosion, cellular caves, BSP/random-walk
+- [x] Add offline-first hydraulic/thermal erosion, cellular caves, BSP/random-walk
   dungeons, Poisson-disc placement, biome/tile generation, and marching squares.
-- [ ] Add flood fill/regions, roguelike FOV, Bresenham/supercover lines, grid
+- [x] Add flood fill/regions, roguelike FOV, Bresenham/supercover lines, grid
   conversion, and low-discrepancy sampling. Use proven dependencies for fragile
   polygon/Delaunay/Voronoi needs.
 

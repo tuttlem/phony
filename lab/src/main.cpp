@@ -275,13 +275,19 @@ class lab_layer final : public phony::layer {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
    phony::game_config config;
    config.title = "Phony Lab - Core Renderer";
    config.logical_width = 960;
    config.logical_height = 640;
    config.resizable = true;
-   config.asset_root = "data";
+   // Resolve assets beside the executable, so launching the lab from the
+   // repository root (or a desktop shortcut) is independent of cwd.
+   if (argc > 0 && argv[0] != nullptr) {
+      config.asset_root = std::filesystem::absolute(argv[0]).parent_path() / "data";
+   } else {
+      config.asset_root = "data";
+   }
    config.debug_context = true;
    return phony::run_application(config, [](phony::game& application) {
       application.states().push(std::make_shared<lab_layer>(application));

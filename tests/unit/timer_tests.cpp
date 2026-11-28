@@ -432,6 +432,117 @@ void test_camera_forward_axis() {
    expect(camera.pos().z == -1.0F, "positive camera advance follows the view direction");
 }
 
+void test_phase_four_math_geometry() {
+   expect(phony::nearly_equal(phony::degrees(phony::radians(180.0F)), 180.0F),
+          "math aliases keep angle units explicit and reversible");
+   phony::transform_2d parent;
+   parent.position = {2.0F, 0.0F};
+   phony::transform_2d child;
+   child.position = {1.0F, 0.0F};
+   child.parent = &parent;
+   expect(glm::distance(child.local_to_world({}), glm::vec2(3.0F, 0.0F)) < phony::epsilon,
+          "Transform2D composes local and parent transforms");
+   expect(phony::overlaps(phony::aabb2{{0.0F, 0.0F}, {1.0F, 1.0F}}, phony::aabb2{{0.5F, 0.5F}, {2.0F, 2.0F}}),
+          "AABB overlap accepts intersecting bounds");
+   const auto hit = phony::sweep_aabb({{0.0F, 0.0F}, {1.0F, 1.0F}}, {3.0F, 0.0F}, {{2.0F, 0.0F}, {3.0F, 1.0F}});
+   expect(hit.has_value() && phony::nearly_equal(hit->time, 1.0F / 3.0F), "swept AABB reports time of impact");
+   const auto sphere_hit = phony::intersect(phony::ray3{{0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, -1.0F}}, phony::sphere{{0.0F, 0.0F, -5.0F}, 1.0F});
+   expect(sphere_hit.has_value() && phony::nearly_equal(*sphere_hit, 4.0F), "ray-sphere intersection finds nearest forward hit");
+   expect(phony::ease(phony::easing::smoothstep, 0.5F) == 0.5F, "named easing curves are deterministic");
+   const auto linear = phony::srgb_to_linear({0.5F, 0.5F, 0.5F, 1.0F});
+   expect(glm::distance(phony::linear_to_srgb(linear), glm::vec4(0.5F, 0.5F, 0.5F, 1.0F)) < 0.001F,
+          "colour conversion round-trips sRGB values");
+}
+
+void test_caller_driven_animation() {
+   float value{};
+   phony::tween<float> once(0.0F, 10.0F, 2.0F, [&value](float next) { value = next; }, phony::easing::linear);
+   once.advance(0.5F);
+   expect(phony::nearly_equal(value, 2.5F) && !once.finished(), "tweens advance from caller-supplied simulation time");
+   once.advance(1.5F);
+   expect(phony::nearly_equal(value, 10.0F) && once.finished(), "non-repeating tween clamps exactly at completion");
+   once.cancel();
+   expect(once.cancelled(), "tweens support explicit cancellation");
+   float ping_value{};
+   phony::tween<float> ping(0.0F, 1.0F, 1.0F, [&ping_value](float next) { ping_value = next; }, phony::easing::linear, true, true);
+   ping.advance(1.5F);
+   expect(phony::nearly_equal(ping_value, 0.5F), "ping-pong tween reverses after each caller-timed cycle");
+}
+
+void test_collision_and_navigation() {
+   expect(phony::collides({1U, 2U}, {2U, 1U}), "collision layers and masks filter contacts symmetrically");
+   phony::spatial_hash hash(1.0F); hash.insert(7, {{0.0F, 0.0F}, {1.0F, 1.0F}});
+   expect(hash.query({{0.5F, 0.5F}, {1.5F, 1.5F}}) == std::vector<std::uint32_t>({7}), "spatial hash returns nearby broad-phase candidates");
+   const auto path = phony::find_grid_path({0, 0}, {2, 0}, [](phony::grid_point p) { return !(p.x == 1 && p.y == 0); });
+   expect(path.size() == 5 && path.front() == phony::grid_point{0, 0} && path.back() == phony::grid_point{2, 0}, "A-star finds a deterministic route around blocked cells");
+   expect(phony::bresenham_line({0, 0}, {2, 1}) == std::vector<phony::grid_point>({{0, 0}, {1, 1}, {2, 1}}), "Bresenham grid lines traverse deterministic cells");
+}
+
+void test_typed_events() {
+   phony::event_queue<int> events;
+   std::vector<int> first, second;
+   const auto first_subscription = events.subscribe([&](int value) { first.push_back(value); });
+   const auto second_subscription = events.subscribe([&](int value) { second.push_back(value); events.unsubscribe(first_subscription); });
+   static_cast<void>(second_subscription);
+   events.push(4); events.push(9); events.dispatch();
+   expect(first == std::vector<int>({4}) && second == std::vector<int>({4, 9}) && events.delivered() == 3,
+          "typed events preserve queue order and safely unsubscribe during dispatch");
+}
+
+void test_procedural_determinism() {
+   phony::seeded_noise first(42), same(42), other(43);
+   const auto sample = first.fbm(1.25F, -2.5F, 5);
+   expect(phony::nearly_equal(sample, same.fbm(1.25F, -2.5F, 5)) && !phony::nearly_equal(sample, other.fbm(1.25F, -2.5F, 5)),
+          "seeded procedural noise is repeatable and seed-sensitive");
+   phony::height_field field(2, 2); field.at(1, 1) = 4.0F; field.clamp(-1.0F, 1.0F);
+   expect(field.width() == 2 && field.height() == 2 && field.at(1, 1) == 1.0F, "height fields expose bounded CPU terrain samples");
+   phony::image image(1, 1); image.set_pixel(0, 0, {0.25F, 0.5F, 0.75F, 1.0F});
+   expect(glm::distance(image.pixel(0, 0), glm::vec4(0.25F, 0.5F, 0.75F, 1.0F)) < 0.01F, "CPU images preserve RGBA pixels");
+   const auto checker=phony::checker_image(2,2,1,{1,0,0,1},{0,1,0,1}); expect(checker.pixel(0,0).r>0.9F&&checker.pixel(1,0).g>0.9F,"checker generator produces deterministic tiles");
+   expect(phony::images_close(checker, checker, 0.0F), "tolerant image comparison supports visual snapshot baselines");
+}
+
+void test_render_pass_graph() {
+   phony::render_pass_graph graph; std::vector<int> order;
+   graph.add({"scene", {}, "scene_colour", 320, 180, true, [&] { order.push_back(1); }});
+   graph.add({"bloom", {"scene_colour"}, "present", 320, 180, false, [&] { order.push_back(2); }});
+   graph.execute();
+   expect(order == std::vector<int>({1, 2}) && graph.passes().size() == 2, "render passes keep explicit ordered inputs and outputs");
+}
+
+void test_sprite_clips() {
+   phony::sprite_clip clip({{"idle", 0.1F, "step"}, {"walk", 0.1F, {}}}, false); std::vector<std::string> events;
+   clip.advance(0.1F, [&](const auto& event) { events.push_back(event); });
+   expect(clip.frame().region == "walk" && events == std::vector<std::string>({"step"}), "sprite clips advance frames and emit frame events");
+}
+
+void test_particles() {
+   phony::particle_emitter first(7), second(7); first.burst(2, {}, 1.0F, {1.0F, 0.0F}); second.burst(2, {}, 1.0F, {1.0F, 0.0F});
+   first.update(0.5F); second.update(0.5F);
+   expect(first.particles().size() == 2 && first.particles()[0].position == second.particles()[0].position, "seeded particle bursts simulate deterministically");
+   first.update(0.5F); expect(first.particles().empty(), "particles return to the pool after their lifetime");
+}
+
+void test_audio_buses() { phony::audio_mixer mixer; auto& bus=mixer.bus("effects"); bus.voice_cap=1; bus.volume=.5F; expect(mixer.acquire_voice("effects")&&!mixer.acquire_voice("effects")&&phony::nearly_equal(mixer.gain("effects"),.5F),"audio buses enforce voice caps and gains"); }
+
+void test_phase_four_extended_helpers() {
+   const phony::triangle triangle{{0.0F, 0.0F, -3.0F}, {1.0F, 0.0F, -3.0F}, {0.0F, 1.0F, -3.0F}};
+   expect(phony::intersect(phony::ray3{}, triangle).has_value(), "ray-triangle tests provide a forward intersection");
+   const auto path = std::vector<phony::grid_point>{{0, 0}, {1, 0}, {2, 0}};
+   expect(phony::smooth_grid_path(path, [](phony::grid_point) { return true; }).size() == 2, "grid paths smooth visible runs");
+   phony::flow_field field; field.build({2, 0}, 3, 1, [](phony::grid_point) { return 1.0F; });
+   expect(field.direction({0, 0}).x > 0.9F, "flow fields point along decreasing integration costs");
+   phony::camera_2d camera; camera.follow({10.0F, 0.0F}, 1.0F);
+   expect(camera.position.x > 9.0F, "2D cameras smoothly follow targets");
+   phony::screen_transition transition; transition.start(); transition.advance(1.0F);
+   expect(phony::nearly_equal(transition.alpha(), 1.0F), "screen transitions complete through caller time");
+   phony::particle_emitter emitter(1, {.capacity = 1, .rate = 10.0F}); emitter.update(0.1F);
+   expect(emitter.particles().size() == 1, "particle pooling enforces its configured capacity");
+   phony::audio_mixer mixer; mixer.fade("music", 0.25F, 1.0F); mixer.update(1.0F);
+   expect(phony::nearly_equal(mixer.gain("music"), 0.25F) && mixer.pan(0.0F, 10.0F, 10.0F) == 1.0F,
+          "audio buses provide fades and positional panning policy");
+}
+
 void test_shader_source_includes() {
    const auto directory = std::filesystem::temp_directory_path() / "phony-shader-source-test";
    std::filesystem::create_directories(directory);
@@ -733,6 +844,16 @@ int main() {
    test_asset_registry();
    test_psnd_round_trip();
    test_camera_forward_axis();
+   test_phase_four_math_geometry();
+   test_caller_driven_animation();
+   test_collision_and_navigation();
+   test_typed_events();
+   test_procedural_determinism();
+   test_render_pass_graph();
+   test_sprite_clips();
+   test_particles();
+   test_audio_buses();
+   test_phase_four_extended_helpers();
    test_shader_source_includes();
    test_scene_3d_math();
    test_virtual_canvas();

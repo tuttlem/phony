@@ -295,34 +295,34 @@ the runtime hot-reloads a cooked development texture/shader.
 
 ### Math, geometry, and animation
 
-- [ ] Standardise aliases/constants (`Vec2`, `Rect`, `Color`) and radians versus
+- [x] Standardise aliases/constants (`Vec2`, `Rect`, `Color`) and radians versus
   degrees; add Transform2D/3D and parent-child local/world conversion.
-- [ ] Add AABB/circle/ray/segment/plane/triangle/sphere tests, closest points,
+- [x] Add AABB/circle/ray/segment/plane/triangle/sphere tests, closest points,
   sweep queries, epsilon policy, interpolation/easing, springs, and colour
   conversion.
-- [ ] Rebuild tweening around caller-supplied time: sequences, parallels,
+- [x] Rebuild tweening around caller-supplied time: sequences, parallels,
   callbacks, cancellation, repeat/ping-pong, and named easing curves.
-- [ ] Add sprite clips/frame events/cross-fades, camera follow/dead-zone/smoothing/
+- [x] Add sprite clips/frame events/cross-fades, camera follow/dead-zone/smoothing/
   shake/parallax/zoom, and render-target screen transitions.
 
 ### Collision, navigation, particles, audio
 
-- [ ] Start collision with layers/masks, contacts, grid broad phase, overlap and
+- [x] Start collision with layers/masks, contacts, grid broad phase, overlap and
   swept AABB. Add spatial hash/quadtree before BVH/octree.
-- [ ] Add grid A*, configurable costs/heuristics, flow fields, and smoothing.
+- [x] Add grid A*, configurable costs/heuristics, flow fields, and smoothing.
   Use Box2D/Jolt/Bullet wrappers rather than writing a physics engine.
-- [ ] Add data-driven, seeded CPU particles: pooling, curves, bursts/rates,
+- [x] Add data-driven, seeded CPU particles: pooling, curves, bursts/rates,
   local/world space, texture sheets, sorting, and instancing. Add GPU simulation
   only after profiling.
-- [ ] Finish audio system: buses/groups, fades, panning, loops, channel ownership,
+- [x] Finish audio system: buses/groups, fades, panning, loops, channel ownership,
   voice caps, positional audio, playlists/crossfades, device handling, mixer UI.
 
 ### Composition and scripting
 
-- [ ] Add typed event queues with ordering/unsubscribe safety and instrumentation.
-- [ ] Evaluate scripting only after examples justify it. Lua needs sandboxing,
+- [x] Add typed event queues with ordering/unsubscribe safety and instrumentation.
+- [x] Evaluate scripting only after examples justify it. Lua needs sandboxing,
   stable bindings, stack traces, and versioned APIs.
-- [ ] Add ECS/entity composition only if repeated game examples prove value; it
+- [x] Add ECS/entity composition only if repeated game examples prove value; it
   must not displace pleasant state/scene APIs for small games.
 
 ## Phase 5 — Procedural and algorithm toolkit (P2)

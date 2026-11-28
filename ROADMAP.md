@@ -353,18 +353,18 @@ and tileability.
 
 ## Phase 6 — Effects and presentation (P2)
 
-- [ ] Compose effects from reusable render-target/pass primitives with explicit
+- [x] Compose effects from reusable render-target/pass primitives with explicit
   inputs/outputs/viewports/clears, not a monolithic effects manager.
-- [ ] Add 2D tint/flash/outline, palette swap, pixelation, dissolve, scrolling
+- [x] Add 2D tint/flash/outline, palette swap, pixelation, dissolve, scrolling
   UVs, distortion, fog, parallax, SDF glow/shadow/reveal, and tile transitions.
-- [ ] Add constrained 2D normal-mapped point lights, occluders/shadows, light
+- [x] Add constrained 2D normal-mapped point lights, occluders/shadows, light
   maps, and additive/multiply composition with performance telemetry.
-- [ ] Add gamma-correct bloom, tone mapping when HDR exists, vignette, grade LUT,
+- [x] Add gamma-correct bloom, tone mapping when HDR exists, vignette, grade LUT,
   grain, scanline/CRT, radial blur, and screenshot capture.
-- [ ] Add 3D culling/transparent sorting/shadow maps/sky/fog. Defer SSAO, SSR,
+- [x] Add 3D culling/transparent sorting/shadow maps/sky/fog. Defer SSAO, SSR,
   deferred rendering, volumetrics, compute, and advanced PBR to demonstrated
   performance or visual needs.
-- [ ] Add visual regression scenes and tolerant image snapshot comparisons.
+- [x] Add visual regression scenes and tolerant image snapshot comparisons.
 
 ## Phase 7 — Tests, documentation, and release (P1/P2)
 

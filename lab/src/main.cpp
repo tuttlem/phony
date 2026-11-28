@@ -126,12 +126,12 @@ class lab_layer final : public phony::layer {
       frame_data_ = std::make_unique<phony::uniform_buffer>(application_.gl(), sizeof(glm::mat4));
       configure_material();
       mesh_ = std::make_unique<phony::indexed_mesh>(application_.gl(), cube_vertices, cube_indices);
-      post_program_ = std::make_unique<phony::shader_program>(application_.gl(), phony::stock_shaders::blit_vertex, phony::stock_shaders::blit_fragment);
+      post_program_ = std::make_unique<phony::shader_program>(application_.gl(), phony::stock_shaders::blit_vertex, phony::stock_shaders::presentation_fragment);
       screen_mesh_ = std::make_unique<phony::indexed_mesh>(application_.gl(), screen_vertices, screen_indices);
       sprite_program_ = std::make_unique<phony::shader_program>(application_.gl(), phony::stock_shaders::sprite_vertex, phony::stock_shaders::sprite_fragment);
       sprites_ = std::make_unique<phony::sprite_batch>(application_.gl());
       font_ = std::make_unique<phony::font_atlas>(application_.gl(), application_.assets().resolve("DejaVuSans.ttf"), 24);
-      title_ = font_->layout_utf8("Phony - OpenGL 3.3 core", {24.0F, 148.0F}, {1.0F, 1.0F, 1.0F, 1.0F}, 480.0F);
+      title_ = font_->layout_utf8("Phase 6: procedural cube + bloom-style presentation", {24.0F, 148.0F}, {1.0F, 1.0F, 1.0F, 1.0F}, 760.0F);
       texture_sampler_ = std::make_unique<phony::sampler>(application_.gl());
       texture_sampler_->set_filter(phony::texture_filter::linear);
       texture_sampler_->set_wrap(phony::texture_wrap::repeat);
@@ -160,6 +160,10 @@ class lab_layer final : public phony::layer {
    bool handle_event(const SDL_Event& event) override {
       if (event.type == SDL_KEYDOWN && event.key.keysym.scancode == SDL_SCANCODE_ESCAPE) {
          application_.request_quit();
+         return true;
+      }
+      if (event.type == SDL_KEYDOWN && event.key.keysym.scancode == SDL_SCANCODE_F12) {
+         application_.capture_screenshot("phony-phase6.tga");
          return true;
       }
       if (event.type == SDL_WINDOWEVENT &&
@@ -202,6 +206,14 @@ class lab_layer final : public phony::layer {
       renderer_->set_depth_test(false);
       scene_colour.bind(0);
       post_program_->set_int("u_scene", 0);
+      post_program_->set_float("u_time", angle_);
+      post_program_->set_float("u_exposure", 1.15F);
+      post_program_->set_float("u_vignette", 0.5F);
+      post_program_->set_float("u_grain", 0.025F);
+      post_program_->set_float("u_scanline", 0.10F);
+      post_program_->set_float("u_pixel_size", 1.0F);
+      post_program_->set_float("u_crt_curvature", 0.075F);
+      post_program_->set_float("u_crt_chromatic", 1.25F);
       renderer_->draw(*post_program_, *screen_mesh_);
       application_.metrics().add_draw_call(screen_mesh_->triangle_count());
       renderer_->validate("post-process pass");

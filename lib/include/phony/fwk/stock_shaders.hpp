@@ -42,5 +42,9 @@ void main(){colour=texture(u_scene,v_uv);})";
 inline constexpr std::string_view tonemap_fragment = R"(#version 330 core
 in vec2 v_uv; uniform sampler2D u_scene; uniform float u_exposure; out vec4 colour;
 void main(){vec3 linear=texture(u_scene,v_uv).rgb;colour=vec4(vec3(1.0)-exp(-linear*u_exposure),1.0);})";
+inline constexpr std::string_view presentation_fragment = R"(#version 330 core
+in vec2 v_uv; uniform sampler2D u_scene; uniform float u_time,u_exposure,u_vignette,u_grain,u_scanline,u_pixel_size,u_crt_curvature,u_crt_chromatic; out vec4 colour;
+float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){vec2 centered=v_uv*2.-1.;centered*=1.+dot(centered,centered)*u_crt_curvature;vec2 uv=centered*.5+.5;if(any(lessThan(uv,vec2(0)))||any(greaterThan(uv,vec2(1)))){colour=vec4(0,0,0,1);return;}if(u_pixel_size>1.)uv=floor(uv*u_pixel_size)/u_pixel_size;float shift=u_crt_chromatic/800.;vec3 c=vec3(texture(u_scene,uv+vec2(shift,0)).r,texture(u_scene,uv).g,texture(u_scene,uv-vec2(shift,0)).b);c=vec3(1.)-exp(-c*u_exposure);float edge=length(uv-.5)*1.4142;c*=1.-clamp(edge*u_vignette,0.,1.);c+=(hash(uv+u_time)-.5)*u_grain;c*=1.-u_scanline*(.5+.5*sin(uv.y*1000.));colour=vec4(c,1.);})";
 
 } // namespace phony::stock_shaders

@@ -523,6 +523,16 @@ void test_render_pass_graph() {
    expect(order == std::vector<int>({1, 2}) && graph.passes().size() == 2, "render passes keep explicit ordered inputs and outputs");
 }
 
+void test_phase_six_presentation() {
+   phony::presentation_effects effects; effects.exposure = 1.0F; effects.vignette = .5F; effects.scanline = .1F;
+   const auto mapped = phony::apply_presentation({2.0F, 1.0F, .5F, 1.0F}, {.5F, .5F}, effects);
+   expect(mapped.r > mapped.g && mapped.g > mapped.b && mapped.r < 1.0F, "presentation mapping tone maps HDR colours deterministically");
+   std::vector<phony::transparent_draw> draws{{2.0F, 0}, {7.0F, 1}, {4.0F, 2}}; phony::sort_transparent_back_to_front(draws);
+   expect(draws.front().index == 1 && draws.back().index == 0, "transparent effects sort back to front");
+   const std::array pixels{phony::color{1,0,0,1}, phony::color{0,1,0,1}};
+   expect(phony::image_snapshot_close(pixels, pixels, 0.0F), "visual snapshots support exact baseline comparisons");
+}
+
 void test_sprite_clips() {
    phony::sprite_clip clip({{"idle", 0.1F, "step"}, {"walk", 0.1F, {}}}, false); std::vector<std::string> events;
    clip.advance(0.1F, [&](const auto& event) { events.push_back(event); });
@@ -864,6 +874,7 @@ int main() {
    test_procedural_determinism();
    test_phase_five_algorithms();
    test_render_pass_graph();
+   test_phase_six_presentation();
    test_sprite_clips();
    test_particles();
    test_audio_buses();

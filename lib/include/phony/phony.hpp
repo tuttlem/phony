@@ -21,6 +21,7 @@
 #include "fwk/procedural.hpp"
 #include "fwk/procedural_algorithms.hpp"
 #include "fwk/render_pass.hpp"
+#include "fwk/effects.hpp"
 #include "fwk/sprite_animation.hpp"
 #include "fwk/particles.hpp"
 #include "fwk/audio_mixer.hpp"

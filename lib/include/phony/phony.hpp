@@ -45,6 +45,7 @@
 #include "fwk/sprite_region.hpp"
 #include "fwk/scene_3d.hpp"
 #include "fwk/ui.hpp"
+#include "ui/ui.hpp"
 #include "fwk/pmesh.hpp"
 #include "fwk/ptex.hpp"
 #include "fwk/psnd.hpp"

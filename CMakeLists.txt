@@ -100,6 +100,8 @@ target_sources(phony
         lib/src/graphics/shader_asset.cpp
         lib/src/ui/virtual_canvas.cpp
         lib/src/ui/sprite_region.cpp
+        lib/src/ui/controls.cpp
+        lib/src/ui/input_adapter.cpp
         lib/src/scene/scene_3d.cpp
         lib/src/ui/ui.cpp
         lib/src/assets/pmesh.cpp

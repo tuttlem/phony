@@ -25,6 +25,9 @@ struct sprite {
    std::uint32_t sort_key{};
    std::uint32_t material_key{};
    bool rotate_90_cw{};
+   // Clockwise in screen coordinates (where positive Y points downward).
+   // Rotation occurs about position (use pivot {0.5F, 0.5F} for a centred sprite).
+   float rotation_radians{};
 };
 
 struct sprite_batch_result {

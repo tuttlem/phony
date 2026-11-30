@@ -1,6 +1,9 @@
 
 #include <phony/stdinc.hpp>
 
+#include <filesystem>
+#include <utility>
+
 namespace phony {
 
 lua_config::lua_config(void) : _state(luaL_newstate()) {
@@ -14,11 +17,32 @@ lua_config::~lua_config(void) {
 std::shared_ptr<lua_config> lua_config::from_file(const std::string& filename) {
    auto config = std::make_shared<lua_config>();
 
-   if ((luaL_dofile(config->_state, filename.c_str())) != 0) {
-      throw std::runtime_error("Unable to open lua file " + filename);
+   const auto directory = std::filesystem::path(filename).parent_path();
+   lua_getglobal(config->_state, "package");
+   lua_getfield(config->_state, -1, "path");
+   const std::string existing_path = lua_tostring(config->_state, -1);
+   lua_pop(config->_state, 1);
+   const auto content_root = directory.parent_path();
+   const std::string module_path = (directory / "?.lua").string() + ";" +
+                                   (directory / "?" / "init.lua").string() + ";" +
+                                   (content_root / "?.lua").string() + ";" +
+                                   (content_root / "?" / "init.lua").string() + ";" + existing_path;
+   lua_pushstring(config->_state, module_path.c_str());
+   lua_setfield(config->_state, -2, "path");
+   lua_pop(config->_state, 1);
+
+   if (luaL_loadfile(config->_state, filename.c_str()) != LUA_OK ||
+       lua_pcall(config->_state, 0, 1, 0) != LUA_OK) {
+      const char* error = lua_tostring(config->_state, -1);
+      throw std::runtime_error("Unable to load lua file " + filename + ": " + (error == nullptr ? "unknown Lua error" : error));
    }
 
    return config;
+}
+
+lua_value lua_config::root() const {
+   lua_pushvalue(this->_state, -1);
+   return lua_value(std::const_pointer_cast<lua_config>(this->shared_from_this()), luaL_ref(this->_state, LUA_REGISTRYINDEX));
 }
 
 template <typename T>
@@ -92,5 +116,33 @@ std::string lua_config::get_string(const std::string& name) {
 
    return get_value(name, fn);
 }
+
+lua_value::lua_value(std::shared_ptr<lua_config> config, const int reference)
+    : config_(std::move(config)), reference_(reference) {}
+
+lua_value::lua_value(lua_value&& other) noexcept
+    : config_(std::move(other.config_)), reference_(std::exchange(other.reference_, LUA_NOREF)) {}
+
+lua_value& lua_value::operator=(lua_value&& other) noexcept {
+   if (this != &other) {
+      if (this->reference_ != LUA_NOREF && this->config_ != nullptr) luaL_unref(this->config_->_state, LUA_REGISTRYINDEX, this->reference_);
+      this->config_ = std::move(other.config_);
+      this->reference_ = std::exchange(other.reference_, LUA_NOREF);
+   }
+   return *this;
+}
+
+lua_value::~lua_value() {
+   if (this->reference_ != LUA_NOREF && this->config_ != nullptr) luaL_unref(this->config_->_state, LUA_REGISTRYINDEX, this->reference_);
+}
+
+bool lua_value::is_nil() const { auto* state = this->config_->_state; lua_rawgeti(state, LUA_REGISTRYINDEX, this->reference_); const bool result = lua_isnil(state, -1); lua_pop(state, 1); return result; }
+bool lua_value::is_table() const { auto* state = this->config_->_state; lua_rawgeti(state, LUA_REGISTRYINDEX, this->reference_); const bool result = lua_istable(state, -1); lua_pop(state, 1); return result; }
+std::size_t lua_value::size() const { auto* state = this->config_->_state; lua_rawgeti(state, LUA_REGISTRYINDEX, this->reference_); if (!lua_istable(state, -1)) { lua_pop(state, 1); throw std::runtime_error("Lua value is not a table"); } const auto result = static_cast<std::size_t>(lua_rawlen(state, -1)); lua_pop(state, 1); return result; }
+lua_value lua_value::field(const std::string& name) const { auto* state = this->config_->_state; lua_rawgeti(state, LUA_REGISTRYINDEX, this->reference_); if (!lua_istable(state, -1)) { lua_pop(state, 1); throw std::runtime_error("Lua value is not a table"); } lua_getfield(state, -1, name.c_str()); const int reference = luaL_ref(state, LUA_REGISTRYINDEX); lua_pop(state, 1); return lua_value(this->config_, reference); }
+lua_value lua_value::at(const std::size_t index) const { auto* state = this->config_->_state; lua_rawgeti(state, LUA_REGISTRYINDEX, this->reference_); if (!lua_istable(state, -1)) { lua_pop(state, 1); throw std::runtime_error("Lua value is not a table"); } lua_rawgeti(state, -1, static_cast<lua_Integer>(index + 1)); const int reference = luaL_ref(state, LUA_REGISTRYINDEX); lua_pop(state, 1); return lua_value(this->config_, reference); }
+std::string lua_value::string() const { auto* state = this->config_->_state; lua_rawgeti(state, LUA_REGISTRYINDEX, this->reference_); if (lua_type(state, -1) != LUA_TSTRING) { lua_pop(state, 1); throw std::runtime_error("Lua value is not a string"); } std::string result{lua_tostring(state, -1)}; lua_pop(state, 1); return result; }
+double lua_value::number() const { auto* state = this->config_->_state; lua_rawgeti(state, LUA_REGISTRYINDEX, this->reference_); if (!lua_isnumber(state, -1)) { lua_pop(state, 1); throw std::runtime_error("Lua value is not a number"); } const double result = lua_tonumber(state, -1); lua_pop(state, 1); return result; }
+int lua_value::integer() const { auto* state = this->config_->_state; lua_rawgeti(state, LUA_REGISTRYINDEX, this->reference_); if (!lua_isinteger(state, -1)) { lua_pop(state, 1); throw std::runtime_error("Lua value is not an integer"); } const int result = static_cast<int>(lua_tointeger(state, -1)); lua_pop(state, 1); return result; }
 
 } // namespace phony

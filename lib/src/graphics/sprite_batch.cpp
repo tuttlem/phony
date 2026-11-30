@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 
@@ -69,10 +70,21 @@ sprite_batch_result sprite_batch::flush(renderer& renderer, shader_program& prog
       const std::array<glm::vec2, 4> texcoords = value.rotate_90_cw
           ? std::array<glm::vec2, 4>{{{u0, v1}, {u0, v0}, {u1, v0}, {u1, v1}}}
           : std::array<glm::vec2, 4>{{{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}}};
-      vertices.insert(vertices.end(), {{ {left, top, value.z}, texcoords[0], value.colour },
-                                       {{right, top, value.z}, texcoords[1], value.colour },
-                                       {{right, bottom, value.z}, texcoords[2], value.colour },
-                                       {{left, bottom, value.z}, texcoords[3], value.colour }});
+      std::array<glm::vec2, 4> positions{{{left, top}, {right, top}, {right, bottom}, {left, bottom}}};
+      if (value.rotation_radians != 0.0F) {
+         const glm::vec2 centre = value.position;
+         const float cosine = std::cos(value.rotation_radians);
+         const float sine = std::sin(value.rotation_radians);
+         for (auto& position : positions) {
+            const glm::vec2 relative = position - centre;
+            position = centre + glm::vec2{relative.x * cosine - relative.y * sine,
+                                          relative.x * sine + relative.y * cosine};
+         }
+      }
+      vertices.insert(vertices.end(), {{ {positions[0].x, positions[0].y, value.z}, texcoords[0], value.colour },
+                                       {{positions[1].x, positions[1].y, value.z}, texcoords[1], value.colour },
+                                       {{positions[2].x, positions[2].y, value.z}, texcoords[2], value.colour },
+                                       {{positions[3].x, positions[3].y, value.z}, texcoords[3], value.colour }});
       indices.insert(indices.end(), {base, base + 1U, base + 2U, base + 2U, base + 3U, base});
    }
    gl_.bind_vertex_array(vao_);

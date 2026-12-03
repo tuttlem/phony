@@ -53,7 +53,11 @@ font_atlas::font_atlas(gl_api& gl, const std::filesystem::path& path, int point_
    glGenTextures(1, &texture);
    texture_ = gl_texture(texture);
    glBindTexture(GL_TEXTURE_2D, texture_.get());
-   glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width_, height_, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+   // GL leaves texture storage undefined when given a null data pointer. A
+   // cleared atlas makes the one-texel gutters around glyphs reliably
+   // transparent on every driver.
+   const std::vector<unsigned char> transparent(static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_) * 4U, 0U);
+   glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width_, height_, 0, GL_RGBA, GL_UNSIGNED_BYTE, transparent.data());
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -90,19 +94,27 @@ font_atlas::glyph& font_atlas::load(std::uint32_t codepoint) {
    SDL_Surface* rgba = SDL_ConvertSurfaceFormat(rendered, SDL_PIXELFORMAT_ABGR8888, 0);
    SDL_FreeSurface(rendered);
    if (rgba == nullptr) throw std::runtime_error(std::string("Unable to convert glyph: ") + SDL_GetError());
-   if (cursor_x_ + rgba->w > width_) { cursor_x_ = 0; cursor_y_ += row_height_; row_height_ = 0; }
-   if (cursor_y_ + rgba->h > height_) { SDL_FreeSurface(rgba); throw std::runtime_error("font atlas is full"); }
+   // Leave a transparent texel around every glyph. The atlas is linearly
+   // filtered; without this gutter, the final texels of a glyph interpolate
+   // against its neighbour and show as faint stray pixels.
+   constexpr int gutter = 1;
+   const int packed_width = rgba->w + gutter * 2;
+   const int packed_height = rgba->h + gutter * 2;
+   if (cursor_x_ + packed_width > width_) { cursor_x_ = 0; cursor_y_ += row_height_; row_height_ = 0; }
+   if (cursor_y_ + packed_height > height_) { SDL_FreeSurface(rgba); throw std::runtime_error("font atlas is full"); }
    glBindTexture(GL_TEXTURE_2D, texture_.get());
    GLint unpack_alignment = 0;
    glGetIntegerv(GL_UNPACK_ALIGNMENT, &unpack_alignment);
    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-   glTexSubImage2D(GL_TEXTURE_2D, 0, cursor_x_, cursor_y_, rgba->w, rgba->h, GL_RGBA, GL_UNSIGNED_BYTE, rgba->pixels);
+   glTexSubImage2D(GL_TEXTURE_2D, 0, cursor_x_ + gutter, cursor_y_ + gutter, rgba->w, rgba->h, GL_RGBA, GL_UNSIGNED_BYTE,
+                   rgba->pixels);
    glPixelStorei(GL_UNPACK_ALIGNMENT, unpack_alignment);
-   glyph value{{static_cast<float>(cursor_x_) / static_cast<float>(width_), static_cast<float>(cursor_y_) / static_cast<float>(height_),
-                static_cast<float>(cursor_x_ + rgba->w) / static_cast<float>(width_), static_cast<float>(cursor_y_ + rgba->h) / static_cast<float>(height_)},
+   glyph value{{static_cast<float>(cursor_x_ + gutter) / static_cast<float>(width_), static_cast<float>(cursor_y_ + gutter) / static_cast<float>(height_),
+                static_cast<float>(cursor_x_ + gutter + rgba->w) / static_cast<float>(width_),
+                static_cast<float>(cursor_y_ + gutter + rgba->h) / static_cast<float>(height_)},
                rgba->w, rgba->h, min_x, max_y, advance, face_index};
-   cursor_x_ += rgba->w;
-   row_height_ = std::max(row_height_, rgba->h);
+   cursor_x_ += packed_width;
+   row_height_ = std::max(row_height_, packed_height);
    SDL_FreeSurface(rgba);
    return glyphs_.emplace(codepoint, value).first->second;
 }
